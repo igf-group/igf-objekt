@@ -1,8 +1,8 @@
-# IGF Mängel-Freimeldung (Handy-App)
+# IGF Abnahme (Handy-App)
 
 Installierbare Web-App (PWA) für die Mängel-Freimeldung auf der Baustelle.
 
-- Aufruf: https://igf-group.github.io/maengel-handy/
+- Aufruf: https://igf-group.github.io/igf-objekt/
 - Installation (Android/Chrome): Adresse öffnen → Menü „⋮“ → „App installieren“
 - Anmeldung mit den von der Bauleitung vergebenen Zugangsdaten
 

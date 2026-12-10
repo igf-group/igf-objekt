@@ -1,4 +1,4 @@
-// Konfiguration Mängel-Freimeldung (Handy)
+// Konfiguration IGF Abnahme (Handy)
 // SUPABASE_URL und SUPABASE_KEY (anon public key) nach dem Anlegen des Supabase-Projekts eintragen.
 // Der anon key ist öffentlich vorgesehen; geschützt wird über Anmeldung + Zugriffsregeln (RLS).
 window.FM_CONFIG = {

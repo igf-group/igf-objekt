@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#283746">
-<title>IGF Mängel-Freimeldung</title>
+<meta name="theme-color" content="#43444c">
+<title>IGF Abnahme</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--dark:#283746;--acc:#1f6fb2;--grn:#2e7d4f;--org:#d27a00;--red:#c0392b;--line:#d5dbe1;--mut:#6b7785;--bg:#f3f5f7}
+:root{--dark:#43444c;--acc:#5b5d68;--grn:#2e7d4f;--org:#d27a00;--red:#c0392b;--line:#d5dbe1;--mut:#6b7785;--bg:#f3f5f7}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1d2530;font-size:16px}
+body{margin:0;font-family:"Helvetica Neue",Helvetica,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1d2530;font-size:16px}
 header{position:sticky;top:0;z-index:5;background:var(--dark);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
-header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1{font-size:18px;margin:0;flex:1;font-weight:600;letter-spacing:.2px;font-stretch:condensed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{background:none;border:0;color:#fff;font-size:22px;padding:4px 8px}
 #net{font-size:12px;padding:2px 8px;border-radius:10px;background:#2e7d4f}
 #net.off{background:var(--red)}
@@ -63,11 +63,11 @@ textarea{min-height:90px}
 .un.ag{border-style:dashed;border-color:#7a5aa8;background:rgba(122,90,168,.08)}
 .un b{font-size:15px;background:rgba(255,255,255,.9);padding:0 5px;border-radius:4px;line-height:1.2}.un.ag b{font-size:11px;font-weight:600}
 .un i{font-style:normal;font-size:12px;font-weight:700;border-radius:9px;padding:0 6px;background:#b7c2cc;color:#fff}.un i.o{background:var(--org)}.un i.f{background:var(--acc)}.un i.k{background:var(--grn)}
-.stand{background:#eef4fa;border-left:3px solid var(--acc);padding:6px 8px;font-size:14px;margin-top:8px}
+.stand{background:#eeeff1;border-left:3px solid var(--acc);padding:6px 8px;font-size:14px;margin-top:8px}
 </style>
 </head>
 <body>
-<header><button id="bBack" hidden aria-label="Zurück">‹</button><h1 id="ttl">Mängel-Freimeldung</h1><span id="net">online</span><button id="bMenu" aria-label="Menü">⋮</button></header>
+<header><button id="bBack" hidden aria-label="Zurück">‹</button><img id="logo" src="data:image/png;base64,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" alt="IGF" style="height:24px;width:auto;flex:none"><h1 id="ttl">IGF Abnahme</h1><span id="net">online</span><button id="bMenu" aria-label="Menü">⋮</button></header>
 <div id="demo" hidden style="background:#6a1b9a;color:#fff;padding:6px 12px;font-size:13px">DEMO-MODUS – Testdaten, es wird nichts übertragen</div><div id="q"></div>
 <main id="main"></main>
 <div id="toast"></div>
@@ -335,7 +335,7 @@ function vNuEd(el,v){ const a=dUsers(); const u=v.i>=0?a[v.i]:{email:"",name:"",
     const neu=Object.assign({},u,{email:e,name:n,kuerzel:k,rolle:$("#uR").value}); if(pw) neu.pw=pw; if(v.i>=0) a[v.i]=neu; else a.push(neu); dUsersSet(a);
     if(SES&&neu.email===SES.email){ PROFIL={name:n,kuerzel:k,rolle:neu.rolle}; LS.set("profil",PROFIL); netUI(); }
     toast(v.i>=0?"Gespeichert":"Nutzer angelegt – Zugangsdaten mitteilen"); history.back(); }; }
-function vStart(el){ $("#ttl").textContent="Mängel-Freimeldung";
+function vStart(el){ $("#ttl").textContent="IGF Abnahme";
   el.innerHTML=C.projekte.map(p=>{ const a=M[p.nr]||[]; const o=a.filter(m=>offen(m)&&m.status!=="freigemeldet").length; return `<button class="btn" data-p="${p.nr}"><span class="n ${o?"":"z"}">${o} offen</span>${esc(p.name)}<small>${esc(p.nr)} · ${esc(p.ort||"")}</small></button>`; }).join("")+
    `<p class="hint" id="pf"></p><p class="hint">Stand der Mängelliste: ${esc(LS.get("stand","noch nicht geladen"))} · angemeldet: <b>${esc(WER())}</b>${PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle)&&DEMO?' · <a href="#" id="toNu">Nutzerverwaltung</a>':""}</p>`;
   el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>go({s:"prj",p:b.dataset.p})); const tn=$("#toNu"); if(tn) tn.onclick=e=>{ e.preventDefault(); go({s:"nutzer"}); }; }
