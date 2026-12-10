@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar halten (Supabase-Aufrufe gehen immer ins Netz)
-const CACHE="igf-abn-v4";
-const FILES=["./","index.html","config.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+const CACHE="igf-abn-v5";
+const FILES=["./","index.html","buero.html","config.js","manifest.webmanifest","manifest-buero.webmanifest","icon-192.png","icon-512.png","igf-abnahme.ico","apple-touch-icon.png"];
 self.addEventListener("install",e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate",e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch",e=>{

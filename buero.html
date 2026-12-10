@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#43444c">
 <title>IGF Abnahme · Büro</title>
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="igf-abnahme.ico" sizes="any"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest-buero.webmanifest">
 <style>
 :root{--dark:#43444c;--acc:#5b5d68;--grn:#2e7d4f;--org:#d27a00;--red:#c0392b;--blu:#3d6f99;--line:#d5dbe1;--mut:#6b7785;--bg:#f3f4f6}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -280,6 +280,7 @@ $("#prj").onchange=()=>{ PRJ=$("#prj").value; LS.set("prj",PRJ); F.be=""; laden(
 $("#bOut").onclick=async()=>{ try{ await api(`/rest/v1/sitzungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}`,{method:"DELETE",headers:{Prefer:"return=minimal"}}); }catch(e){} abmelden(""); };
 setInterval(()=>{ if(SES&&ICH) nochDa(); },90000); $("#bAkt").onclick=()=>laden();
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#drawer").classList.remove("on"); $("#big").style.display="none"; } });
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 (async()=>{ const l=new Image(); l.onload=()=>{}; if(SES){ try{ await pruefen(); }catch(e){ start(e.message); } } else start(); })();
 </script>
 </body>
