@@ -146,6 +146,7 @@ async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML=
     const L=await J(`/rest/v1/meldungen?ref=in.(${encodeURIComponent(refs)})&typ=eq.frei&select=*&order=erstellt.asc`); L.forEach(x=>{ (MEL[x.projekt+"|"+x.ref]=MEL[x.projekt+"|"+x.ref]||[]).push(x); }); }
   $("#prj").innerHTML='<option value="">Alle Objekte</option>'+P.map(p=>`<option value="${esc(p.nr)}" ${p.nr===PRJ?"selected":""}>${esc(p.nr)} · ${esc(p.name)}</option>`).join("");
   render(); }
+const BL=()=>ICH&&["admin","bauleitung"].includes(ICH.rolle);
 const PNAME=nr=>{ const p=P.find(x=>x.nr===nr); return p?p.name:nr; };
 function stTag(m){ const s=m.status||"offen";
   if(s==="freigemeldet") return `<span class="tag blu">freigemeldet</span>`;
@@ -163,12 +164,12 @@ function kpis(){ const a=M, n=s=>a.filter(s).length;
 function vPruef(){ const L=M.filter(m=>m.status==="freigemeldet");
   $("#main").innerHTML=kpis()+`<div style="height:10px"></div>`+(L.length?L.map(m=>{ const k=m.projekt+"|"+m.ref, mel=(MEL[k]||[]).filter(x=>x.wirkung!=="storniert"); const last=mel[mel.length-1]||{};
     return `<div class="card" data-k="${esc(k)}"><div class="row" style="justify-content:space-between"><div><b>${esc(PNAME(m.projekt))} · ${esc(m.bereich_name||m.bereich)} · ${m.art==="cl"?"Checkliste":"Pos."} ${esc(m.nr)}</b> ${exTag(m)}<div>${esc(m.text)}</div><div class="mut">${esc([m.raum,m.gewerk].filter(Boolean).join(" · "))}</div></div>
-      <div class="row"><button class="btn" data-a="det">Details</button><button class="btn no" data-a="ab">Ablehnen</button><button class="btn ok" data-a="ok">Abnehmen</button></div></div>
+      <div class="row"><button class="btn" data-a="det">Details</button>${BL()?'<button class="btn no" data-a="ab">Ablehnen</button><button class="btn ok" data-a="ok">Abnehmen</button>':'<span class="mut">Abnahme durch die Bauleitung</span>'}</div></div>
       <div class="row" style="margin-top:8px;align-items:flex-start"><div style="flex:1;min-width:260px"><div class="mut">Freigemeldet: <b>${esc(m.freimeldung||"")}</b></div>${last.bemerkung?`<div>„${esc(last.bemerkung)}“</div>`:""}${mel.length>1?`<div class="mut">${mel.length} Freimeldungen (weitere als Hinweis im Verlauf)</div>`:""}</div>
       <div><div class="mut" style="font-size:12px">vorher</div><div class="thumbs" data-f="${esc(JSON.stringify((m.fotos||[]).slice(0,2)))}"></div></div><div><div class="mut" style="font-size:12px">nachher</div><div class="thumbs" data-f="${esc(JSON.stringify(mel.flatMap(x=>x.fotos||[]).slice(-4)))}"></div></div></div></div>`; }).join(""):'<div class="card">Keine Freimeldungen zu prüfen.</div>');
   fotosFuellen($("#main"));
   $("#main").querySelectorAll(".card[data-k]").forEach(c=>{ const m=M.find(x=>x.projekt+"|"+x.ref===c.dataset.k);
-    c.querySelector('[data-a="det"]').onclick=()=>det(m); c.querySelector('[data-a="ok"]').onclick=()=>abnehmen(m); c.querySelector('[data-a="ab"]').onclick=()=>ablehnen(m); }); }
+    c.querySelector('[data-a="det"]').onclick=()=>det(m); if(BL()){ c.querySelector('[data-a="ok"]').onclick=()=>abnehmen(m); c.querySelector('[data-a="ab"]').onclick=()=>ablehnen(m); } }); }
 async function fotosFuellen(root){ for(const t of root.querySelectorAll(".thumbs[data-f]")){ const a=JSON.parse(t.dataset.f||"[]"); t.removeAttribute("data-f"); for(const p of a){ const u=await bild(p); if(u){ const i=document.createElement("img"); i.src=u; i.onclick=()=>gross(u); t.appendChild(i); } } } }
 function gross(u){ const b=$("#big"); b.querySelector("img").src=u; b.style.display="flex"; b.onclick=()=>b.style.display="none"; }
 function gefiltert(){ const q=F.q.toLowerCase();
@@ -207,10 +208,10 @@ async function det(m){ const k=m.projekt+"|"+m.ref; $("#dTtl").textContent=`${PN
    ${m.freimeldung?`<div class="mut" style="margin-top:6px">Freimeldung: ${esc(m.freimeldung)}</div>`:""}${m.termin?`<div class="mut">Termin: ${esc(m.termin)}</div>`:""}${m.zutritt?`<div style="color:var(--red)">${esc(m.zutritt)}</div>`:""}
    <div class="row" style="align-items:flex-start;margin-top:10px">${ber&&ber.plan&&m.x!=null?`<div class="plan" style="width:300px"><img data-p="${esc(ber.plan)}"><div class="pin" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div></div>`:""}
    <div style="flex:1"><label>Vorher-Fotos</label><div class="thumbs" data-f="${esc(JSON.stringify(m.fotos||[]))}"></div></div></div>
-   ${offen?`<div class="box"><h4>Aktion</h4><div class="row">${m.status==="freigemeldet"?'<button class="btn ok" id="aOk">Abnehmen</button><button class="btn no" id="aNo">Ablehnen</button>':'<button class="btn ok" id="aOk2">Abnehmen nach Foto</button>'}<button class="btn" id="aFrei">Freimelden (Foto nachgereicht)</button><button class="btn" id="aZt">Kein Zutritt</button><button class="btn" id="aTm">Termin</button></div><div id="aForm"></div></div>`:""}
+   ${offen?`<div class="box"><h4>Aktion</h4><div class="row">${!BL()?"":m.status==="freigemeldet"?'<button class="btn ok" id="aOk">Abnehmen</button><button class="btn no" id="aNo">Ablehnen</button>':'<button class="btn ok" id="aOk2">Abnehmen nach Foto</button>'}<button class="btn" id="aFrei">Freimelden (Foto nachgereicht)</button><button class="btn" id="aZt">Kein Zutritt</button><button class="btn" id="aTm">Termin</button></div><div id="aForm"></div></div>`:""}
    <h4 style="margin:14px 0 4px">Verlauf</h4>${V.length?V.map(x=>`<div class="verl ${x.wirkung==="storniert"?"storniert":""}"><b>${TYP[x.typ]||x.typ}</b> · ${esc(STAMP(x.aufgenommen||x.erstellt))} · ${esc((x.melder_name||x.melder||"").split(" (")[0])} · <span class="mut">${HER[x.herkunft]||""}</span>${x.wirkung==="doppelt"?' <span class="tag gry">doppelt, nur Hinweis</span>':""}
      ${x.status_neu?` → ${esc(x.status_neu)}`:""}${x.termin_am?` → ${new Date(x.termin_am).toLocaleDateString("de-DE")} ${esc(x.termin_zeit||"")}`:""}${x.foto_von?` · Foto von ${esc(x.foto_von)}`:""}${x.bemerkung?`<div>${esc(x.bemerkung)}</div>`:""}
-     ${(x.fotos||[]).length?`<div class="thumbs" data-f="${esc(JSON.stringify(x.fotos))}"></div>`:""}${x.wirkung!=="storniert"&&x.typ!=="storno"&&x.typ!=="neu"?`<button class="btn" style="font-size:12px;padding:2px 8px;margin-top:4px" data-st="${x.id}">zurücknehmen</button>`:""}</div>`).join(""):'<p class="mut">Noch keine Meldungen.</p>'}`;
+     ${(x.fotos||[]).length?`<div class="thumbs" data-f="${esc(JSON.stringify(x.fotos))}"></div>`:""}${x.wirkung!=="storniert"&&x.typ!=="storno"&&x.typ!=="neu"&&(BL()||(x.melder||"").toLowerCase()===(SES.email||"").toLowerCase())?`<button class="btn" style="font-size:12px;padding:2px 8px;margin-top:4px" data-st="${x.id}">zurücknehmen</button>`:""}</div>`).join(""):'<p class="mut">Noch keine Meldungen.</p>'}`;
   fotosFuellen(bd); bd.querySelectorAll("img[data-p]").forEach(async i=>{ const u=await bild(i.dataset.p); if(u){ i.src=u; i.onclick=()=>gross(u); } });
   const f=$("#aForm");
   if($("#aOk")) $("#aOk").onclick=()=>abnehmen(m,true); if($("#aNo")) $("#aNo").onclick=()=>ablehnen(m,true);
@@ -262,12 +263,12 @@ async function drucken(g,firma,bis){ const L=liste(g); if(!L.length) return toas
 
 /* ---------- Start ---------- */
 function start(msg){ $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=true; $("#who").textContent="";
-  $("#main").innerHTML=`<div class="card login"><b>Anmelden</b><p class="mut">Büro-Ansicht für Bauleitung und Mängelmanagement. Zugang wie in der Handy-App.</p><label>E-Mail</label><input id="lE" type="email" value="${esc(LS.get("mail",""))}"><label>Passwort</label><input id="lP" type="password"><div style="height:10px"></div><button class="btn pri" id="lOk" style="width:100%">Anmelden</button><div class="err" id="lErr">${esc(msg||"")}</div></div>`;
+  $("#main").innerHTML=`<div class="card login"><b>Anmelden</b><p class="mut">Büro-Ansicht für Bauleitung, Mängelmanagement und Verwaltung. Zugang wie in der Handy-App.</p><label>E-Mail</label><input id="lE" type="email" value="${esc(LS.get("mail",""))}"><label>Passwort</label><input id="lP" type="password"><div style="height:10px"></div><button class="btn pri" id="lOk" style="width:100%">Anmelden</button><div class="err" id="lErr">${esc(msg||"")}</div></div>`;
   const go=async()=>{ $("#lErr").textContent=""; try{ LS.set("mail",$("#lE").value.trim()); await login($("#lE").value.trim(),$("#lP").value); await sitzungUebernehmen(); await pruefen(); }catch(e){ $("#lErr").textContent=e.message; } };
   $("#lOk").onclick=go; $("#lP").onkeydown=e=>{ if(e.key==="Enter") go(); }; }
 async function pruefen(){ const n=(await J(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`)).find(x=>x.aktiv!==false);
   if(!n) return abmelden(ICH?MSG_WEG:`Zugang ${SES.email} ist nicht freigegeben.`);
-  if(!["admin","bauleitung"].includes(n.rolle)) return abmelden(`Die Büro-Ansicht ist für die Bauleitung (${n.kuerzel} ist „${n.rolle}“). Bitte die Handy-App nutzen.`);
+  if(!["admin","bauleitung","verwaltung"].includes(n.rolle)) return abmelden(`Die Büro-Ansicht ist für Bauleitung und Verwaltung (${n.kuerzel} ist „${n.rolle}“). Bitte die Handy-App nutzen.`);
   ICH=n; LS.set("ich",n); $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=false; $("#who").textContent=`${n.kuerzel} (${n.name})`; await laden(); }
 $("#nav").onclick=e=>{ const t=e.target.dataset.t; if(t){ TAB=t; render(); } };
 $("#prj").onchange=()=>{ PRJ=$("#prj").value; LS.set("prj",PRJ); F.be=""; laden(); };
