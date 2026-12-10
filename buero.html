@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#43444c">
+<title>IGF Abnahme · Büro</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--dark:#43444c;--acc:#5b5d68;--grn:#2e7d4f;--org:#d27a00;--red:#c0392b;--blu:#3d6f99;--line:#d5dbe1;--mut:#6b7785;--bg:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Helvetica Neue",Helvetica,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1d2530;font-size:14px}
+header{position:sticky;top:0;z-index:5;background:var(--dark);color:#fff;padding:8px 16px;display:flex;align-items:center;gap:14px}
+header h1{font-size:18px;margin:0;font-weight:600;font-stretch:condensed;white-space:nowrap}
+header .sp{flex:1}
+header select,header button{font:inherit}
+header .who{font-size:13px;opacity:.85}
+nav{display:flex;gap:4px}
+nav button{background:none;border:0;color:#cfd1d8;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
+nav button.on{background:#ffffff1f;color:#fff}
+main{padding:14px 16px;max-width:1500px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--dark);border-color:var(--dark);color:#fff}
+.btn.ok{background:var(--grn);border-color:var(--grn);color:#fff}
+.btn.no{background:#fff;border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff}
+textarea{width:100%;min-height:60px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.filters>div{display:flex;flex-direction:column}
+.filters label{margin:0 0 3px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border-bottom:1px solid #e6e9ed;padding:6px 8px;text-align:left;vertical-align:top}
+th{position:sticky;top:46px;background:#f7f8fa;font-weight:600;font-size:12px;color:#4a4d57;cursor:pointer;user-select:none}
+tr.r:hover{background:#f6f8fb;cursor:pointer}
+.tag{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;background:#fff1d6;color:#8a5a00;white-space:nowrap;margin:1px 2px 1px 0}
+.tag.grn{background:#e3f3e8;color:#1f6b3d}.tag.blu{background:#e3edf6;color:#2c5a82}.tag.red{background:#fde8e6;color:#a32418}.tag.gry{background:#eceef1;color:#4a4d57}
+.kpi{display:flex;gap:10px;flex-wrap:wrap}
+.kpi div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:130px}
+.kpi b{display:block;font-size:22px}
+.kpi small{color:var(--mut)}
+.mut{color:var(--mut)}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px}
+.thumbs img{width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,96vw);background:#fff;box-shadow:-6px 0 24px #0003;z-index:20;overflow:auto;transform:translateX(105%);transition:transform .18s}
+#drawer.on{transform:none}
+#drawer .hd{position:sticky;top:0;background:var(--dark);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+#drawer .hd b{flex:1}
+#drawer .bd{padding:12px 14px}
+.verl{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
+.verl.storniert{opacity:.5;text-decoration:line-through}
+.plan{position:relative;display:inline-block;max-width:100%}
+.plan img{max-width:100%;display:block;border:1px solid var(--line);border-radius:6px}
+.pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:11px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}
+.box h4{margin:0 0 6px;font-size:14px}
+#big{position:fixed;inset:0;background:#000c;z-index:40;display:none;align-items:center;justify-content:center;cursor:zoom-out}
+#big img{max-width:96vw;max-height:94vh}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;z-index:50}
+#toast.on{opacity:1}
+.login{max-width:380px;margin:60px auto}
+.login input{width:100%}
+.err{color:var(--red);min-height:18px;margin-top:6px}
+/* Druck: Gewerkeliste */
+#druck{display:none}
+@media print{
+  body{background:#fff;font-size:11px}
+  header,nav,main,#drawer,#toast{display:none!important}
+  #druck{display:block}
+  .pg{page-break-after:always}
+  .dpos{display:grid;grid-template-columns:1fr 210px;gap:10px;border-bottom:1px solid #999;padding:6px 0;page-break-inside:avoid}
+  .dpos img.v{width:100px;height:75px;object-fit:cover;margin-right:4px}
+  .dplan{position:relative;display:inline-block}
+  .dplan img{display:block;max-width:210px;max-height:170px;width:auto;height:auto}
+  .dplan .pin{width:16px;height:16px;margin:-8px 0 0 -8px;font-size:9px}
+  .feld{display:inline-block;border-bottom:1px solid #000;min-width:120px;height:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="data:image/png;base64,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" alt="IGF" style="height:24px">
+  <h1>IGF Abnahme · Büro</h1>
+  <nav id="nav" hidden>
+    <button data-t="pruef">Zu prüfen</button><button data-t="alle">Alle Mängel</button><button data-t="liste">Gewerkelisten</button>
+  </nav>
+  <span class="sp"></span>
+  <select id="prj" hidden></select>
+  <span class="who" id="who"></span>
+  <button class="btn" id="bAkt" hidden title="Neu laden">↻</button>
+  <button class="btn" id="bOut" hidden>Abmelden</button>
+</header>
+<main id="main"></main>
+<div id="drawer"><div class="hd"><b id="dTtl"></b><button class="btn" id="dX">Schließen</button></div><div class="bd" id="dBd"></div></div>
+<div id="big"><img></div>
+<div id="toast"></div>
+<div id="druck"></div>
+<script src="config.js"></script>
+<script>
+"use strict";
+const C=window.FM_CONFIG||{}; const $=s=>document.querySelector(s);
+const LS={get(k,d){ try{ const v=localStorage.getItem("buero_"+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },set(k,v){ try{ localStorage.setItem("buero_"+k,JSON.stringify(v)); }catch(e){} }};
+const Q=new URLSearchParams(location.search); if(Q.get("url")){ LS.set("url",Q.get("url")); LS.set("key",Q.get("key")||""); }
+const URL0=()=>LS.get("url",null)||C.SUPABASE_URL, KEY=()=>LS.get("key",null)||C.SUPABASE_KEY;
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const OK=["erledigt","ok","akzeptiert"];
+const STAMP=iso=>{ const d=new Date(iso); return d.toLocaleDateString("de-DE")+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}); };
+const uid=()=>([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+function toast(t){ const e=$("#toast"); e.textContent=t; e.classList.add("on"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("on"),2600); }
+
+/* ---------- Anmeldung / API ---------- */
+let SES=LS.get("ses",null), ICH=LS.get("ich",null);
+async function login(email,pw){ const r=await fetch(URL0()+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY(),"Content-Type":"application/json"},body:JSON.stringify({email,password:pw})});
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.msg||j.message||"Anmeldung fehlgeschlagen");
+  SES={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000,email:(j.user&&j.user.email)||email}; LS.set("ses",SES); }
+async function token(){ if(!SES) throw new Error("nicht angemeldet"); if(Date.now()<SES.exp) return SES.at;
+  const r=await fetch(URL0()+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:KEY(),"Content-Type":"application/json"},body:JSON.stringify({refresh_token:SES.rt})});
+  const j=await r.json().catch(()=>({})); if(!r.ok){ abmelden("Sitzung abgelaufen – bitte neu anmelden"); throw new Error("Sitzung abgelaufen"); }
+  SES={...SES,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000}; LS.set("ses",SES); return SES.at; }
+async function api(path,opt={}){ const t=await token(); const r=await fetch(URL0()+path,Object.assign({},opt,{headers:Object.assign({apikey:KEY(),Authorization:"Bearer "+t},opt.headers||{})}));
+  if(!r.ok){ const tx=await r.text().catch(()=>""); let msg=tx; try{ msg=JSON.parse(tx).message||tx; }catch(e){} const e=new Error(msg.slice(0,300)); e.status=r.status; throw e; } return r; }
+const J=async p=>(await api(p)).json();
+function abmelden(msg){ SES=null; ICH=null; LS.set("ses",null); LS.set("ich",null); start(msg); }
+
+/* ---------- Daten ---------- */
+let P=[], M=[], B={}, MEL={}, TAB=LS.get("tab","pruef"), PRJ=LS.get("prj","");
+const URLS={};
+async function bild(p){ if(!p) return null; if(URLS[p]) return URLS[p]; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+p)).blob(); return URLS[p]=URL.createObjectURL(b); }catch(e){ return null; } }
+async function laden(){ $("#main").innerHTML='<div class="card">Daten werden geladen …</div>';
+  P=await J("/rest/v1/projekte?select=*&order=sortierung.asc");
+  const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};
+  for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
+    (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
+  const fm=M.filter(m=>m.status==="freigemeldet"); MEL={};
+  for(let i=0;i<fm.length;i+=40){ const part=fm.slice(i,i+40); const refs=part.map(m=>'"'+m.ref+'"').join(",");
+    const L=await J(`/rest/v1/meldungen?ref=in.(${encodeURIComponent(refs)})&typ=eq.frei&select=*&order=erstellt.asc`); L.forEach(x=>{ (MEL[x.projekt+"|"+x.ref]=MEL[x.projekt+"|"+x.ref]||[]).push(x); }); }
+  $("#prj").innerHTML='<option value="">Alle Objekte</option>'+P.map(p=>`<option value="${esc(p.nr)}" ${p.nr===PRJ?"selected":""}>${esc(p.nr)} · ${esc(p.name)}</option>`).join("");
+  render(); }
+const PNAME=nr=>{ const p=P.find(x=>x.nr===nr); return p?p.name:nr; };
+function stTag(m){ const s=m.status||"offen";
+  if(s==="freigemeldet") return `<span class="tag blu">freigemeldet</span>`;
+  if(s==="erledigt") return '<span class="tag grn">erledigt</span>'; if(s==="ok") return '<span class="tag grn">ok</span>'; if(s==="akzeptiert") return '<span class="tag gry">akzeptiert</span>';
+  return `<span class="tag">${esc(s)}</span>`; }
+const exTag=m=>(m.zutritt&&!OK.includes(m.status)?'<span class="tag red" title="'+esc(m.zutritt)+'">kein Zutritt</span>':"")+(m.termin&&!OK.includes(m.status)?'<span class="tag gry" title="'+esc(m.termin)+'">Termin '+esc(m.termin.split(" · ")[0])+'</span>':"");
+const ueberf=m=>{ if(!m.bis||OK.includes(m.status)) return false; const a=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(m.bis); return a&&new Date(+a[3],a[2]-1,+a[1],23,59)<new Date(); };
+
+/* ---------- Ansichten ---------- */
+let F=LS.get("f",{q:"",st:"offen",gw:"",be:"",zt:false,tm:false}), SORT=LS.get("sort",["sortierung",1]);
+function render(){ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===TAB)); LS.set("tab",TAB);
+  if(TAB==="pruef") vPruef(); else if(TAB==="liste") vListe(); else vAlle(); }
+function kpis(){ const a=M, n=s=>a.filter(s).length;
+  return `<div class="kpi"><div><b>${n(m=>!OK.includes(m.status)&&m.status!=="freigemeldet")}</b><small>offen</small></div><div><b>${n(m=>m.status==="freigemeldet")}</b><small>freigemeldet – zu prüfen</small></div><div><b>${n(m=>OK.includes(m.status))}</b><small>erledigt / ok</small></div><div><b>${n(m=>m.zutritt&&!OK.includes(m.status))}</b><small>kein Zutritt</small></div><div><b>${n(ueberf)}</b><small>überfällig</small></div><div><b>${n(m=>m.termin&&!OK.includes(m.status))}</b><small>mit Termin</small></div></div>`; }
+function vPruef(){ const L=M.filter(m=>m.status==="freigemeldet");
+  $("#main").innerHTML=kpis()+`<div style="height:10px"></div>`+(L.length?L.map(m=>{ const k=m.projekt+"|"+m.ref, mel=(MEL[k]||[]).filter(x=>x.wirkung!=="storniert"); const last=mel[mel.length-1]||{};
+    return `<div class="card" data-k="${esc(k)}"><div class="row" style="justify-content:space-between"><div><b>${esc(PNAME(m.projekt))} · ${esc(m.bereich_name||m.bereich)} · ${m.art==="cl"?"Checkliste":"Pos."} ${esc(m.nr)}</b> ${exTag(m)}<div>${esc(m.text)}</div><div class="mut">${esc([m.raum,m.gewerk].filter(Boolean).join(" · "))}</div></div>
+      <div class="row"><button class="btn" data-a="det">Details</button><button class="btn no" data-a="ab">Ablehnen</button><button class="btn ok" data-a="ok">Abnehmen</button></div></div>
+      <div class="row" style="margin-top:8px;align-items:flex-start"><div style="flex:1;min-width:260px"><div class="mut">Freigemeldet: <b>${esc(m.freimeldung||"")}</b></div>${last.bemerkung?`<div>„${esc(last.bemerkung)}“</div>`:""}${mel.length>1?`<div class="mut">${mel.length} Freimeldungen (weitere als Hinweis im Verlauf)</div>`:""}</div>
+      <div><div class="mut" style="font-size:12px">vorher</div><div class="thumbs" data-f="${esc(JSON.stringify((m.fotos||[]).slice(0,2)))}"></div></div><div><div class="mut" style="font-size:12px">nachher</div><div class="thumbs" data-f="${esc(JSON.stringify(mel.flatMap(x=>x.fotos||[]).slice(-4)))}"></div></div></div></div>`; }).join(""):'<div class="card">Keine Freimeldungen zu prüfen.</div>');
+  fotosFuellen($("#main"));
+  $("#main").querySelectorAll(".card[data-k]").forEach(c=>{ const m=M.find(x=>x.projekt+"|"+x.ref===c.dataset.k);
+    c.querySelector('[data-a="det"]').onclick=()=>det(m); c.querySelector('[data-a="ok"]').onclick=()=>abnehmen(m); c.querySelector('[data-a="ab"]').onclick=()=>ablehnen(m); }); }
+async function fotosFuellen(root){ for(const t of root.querySelectorAll(".thumbs[data-f]")){ const a=JSON.parse(t.dataset.f||"[]"); t.removeAttribute("data-f"); for(const p of a){ const u=await bild(p); if(u){ const i=document.createElement("img"); i.src=u; i.onclick=()=>gross(u); t.appendChild(i); } } } }
+function gross(u){ const b=$("#big"); b.querySelector("img").src=u; b.style.display="flex"; b.onclick=()=>b.style.display="none"; }
+function gefiltert(){ const q=F.q.toLowerCase();
+  return M.filter(m=>(F.st===""||(F.st==="offen"&&!OK.includes(m.status)&&m.status!=="freigemeldet")||(F.st==="frei"&&m.status==="freigemeldet")||(F.st==="erl"&&OK.includes(m.status))||(F.st==="ueber"&&ueberf(m)))
+    &&(!F.gw||m.gewerk===F.gw)&&(!F.be||(m.projekt+"|"+m.bereich)===F.be)&&(!F.zt||(m.zutritt&&!OK.includes(m.status)))&&(!F.tm||(m.termin&&!OK.includes(m.status)))
+    &&(!q||[m.text,m.raum,m.gewerk,m.nr,m.bereich_name,m.freimeldung,m.zutritt,m.termin].join(" ").toLowerCase().includes(q)))
+   .sort((a,b)=>{ const [k,d]=SORT; let x=a[k],y=b[k]; if(k==="sortierung"){ x=a.projekt+String(a.sortierung).padStart(8,"0"); y=b.projekt+String(b.sortierung).padStart(8,"0"); } if(k==="termin_am"){ x=x||"9999"; y=y||"9999"; } return (x>y?1:x<y?-1:0)*d; }); }
+function bereichOpts(){ const s=new Map(); M.forEach(m=>{ const k=m.projekt+"|"+m.bereich; if(!s.has(k)) s.set(k,(PRJ?"":m.projekt+" · ")+(m.bereich_name||m.bereich)); }); return [...s].map(([k,v])=>`<option value="${esc(k)}" ${F.be===k?"selected":""}>${esc(v)}</option>`).join(""); }
+function vAlle(){ const gws=[...new Set(M.map(m=>m.gewerk).filter(Boolean))].sort();
+  $("#main").innerHTML=kpis()+`<div class="card filters" style="margin-top:10px">
+   <div><label>Suche</label><input id="fq" value="${esc(F.q)}" placeholder="Text, Raum, Nr." style="width:200px"></div>
+   <div><label>Status</label><select id="fst">${[["","alle"],["offen","offen"],["frei","freigemeldet"],["erl","erledigt / ok"],["ueber","überfällig"]].map(([v,t])=>`<option value="${v}" ${F.st===v?"selected":""}>${t}</option>`).join("")}</select></div>
+   <div><label>Wohnung / Bereich</label><select id="fbe"><option value="">alle</option>${bereichOpts()}</select></div>
+   <div><label>Gewerk</label><select id="fgw"><option value="">alle</option>${gws.map(g=>`<option ${F.gw===g?"selected":""}>${esc(g)}</option>`).join("")}</select></div>
+   <div><label>&nbsp;</label><label style="margin:0;color:inherit"><input type="checkbox" id="fzt" ${F.zt?"checked":""}> nur „kein Zutritt“</label></div>
+   <div><label>&nbsp;</label><label style="margin:0;color:inherit"><input type="checkbox" id="ftm" ${F.tm?"checked":""}> nur mit Termin</label></div>
+   <div><label>&nbsp;</label><span class="mut" id="fn"></span></div></div><div id="tab"></div>`;
+  const upd=()=>{ F={q:$("#fq").value,st:$("#fst").value,gw:$("#fgw").value,be:$("#fbe").value,zt:$("#fzt").checked,tm:$("#ftm").checked}; LS.set("f",F); tabelle(); };
+  ["#fq"].forEach(s=>$(s).oninput=upd); ["#fst","#fgw","#fbe","#fzt","#ftm"].forEach(s=>$(s).onchange=upd); tabelle(); }
+function tabelle(){ const L=gefiltert(); $("#fn").textContent=`${L.length} Positionen`;
+  const col=(k,t)=>`<th data-s="${k}">${t}${SORT[0]===k?(SORT[1]>0?" ▲":" ▼"):""}</th>`;
+  $("#tab").innerHTML=`<table><thead><tr>${PRJ?"":col("projekt","Objekt")}${col("sortierung","Bereich / Nr.")}${col("raum","Raum")}${col("gewerk","Gewerk")}<th>Mangel</th>${col("bis","bis")}${col("status","Status")}${col("termin_am","Termin / Zutritt")}</tr></thead><tbody>${L.slice(0,800).map(m=>`<tr class="r" data-k="${esc(m.projekt+"|"+m.ref)}">${PRJ?"":`<td>${esc(m.projekt)}</td>`}<td>${esc(m.bereich_name||m.bereich)}<br><span class="mut">${m.art==="cl"?"CL":"Pos."} ${esc(m.nr)}</span></td><td>${esc(m.raum||"")}</td><td>${esc(m.gewerk||"")}</td><td>${esc(m.text||"")}${m.freimeldung?`<div class="mut">freigemeldet: ${esc(m.freimeldung)}</div>`:""}</td><td ${ueberf(m)?'style="color:var(--red);font-weight:600"':""}>${esc(m.bis||"")}</td><td>${stTag(m)}</td><td>${m.termin&&!OK.includes(m.status)?esc(m.termin)+"<br>":""}${m.zutritt&&!OK.includes(m.status)?`<span style="color:var(--red)">${esc(m.zutritt)}</span>`:""}</td></tr>`).join("")}</tbody></table>${L.length>800?'<p class="mut">Nur die ersten 800 angezeigt – Filter eingrenzen.</p>':""}`;
+  $("#tab").querySelectorAll("th[data-s]").forEach(th=>th.onclick=()=>{ SORT=[th.dataset.s,SORT[0]===th.dataset.s?-SORT[1]:1]; LS.set("sort",SORT); tabelle(); });
+  $("#tab").querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>det(M.find(x=>x.projekt+"|"+x.ref===tr.dataset.k))); }
+
+/* ---------- Detail mit Verlauf und Aktionen ---------- */
+const TYP={frei:"Freimeldung",neu:"neuer Mangel",abnahme:"Abnahme",ablehnung:"Ablehnung",status:"Status (Surface)",kein_zutritt:"kein Zutritt",termin:"Termin",storno:"Storno"};
+const HER={handy:"Handy",buero:"Büro",surface:"Surface"};
+async function det(m){ const k=m.projekt+"|"+m.ref; $("#dTtl").textContent=`${PNAME(m.projekt)} · ${m.bereich_name||m.bereich} · ${m.art==="cl"?"Checkliste":"Pos."} ${m.nr}`; $("#drawer").classList.add("on");
+  const bd=$("#dBd"); bd.innerHTML="Lade …";
+  const V=await J(`/rest/v1/meldungen?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&select=*&order=erstellt.asc`);
+  const ber=B[k.split("|")[0]+"|"+m.bereich]; const offen=!OK.includes(m.status);
+  bd.innerHTML=`<div>${stTag(m)} ${exTag(m)}</div><p style="font-size:15px;font-weight:600;margin:8px 0">${esc(m.text)}</p>
+   <div class="mut">${esc([m.raum,m.gewerk,m.bis?"bis "+m.bis:""].filter(Boolean).join(" · "))}</div>
+   ${m.stand?`<div class="box"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}
+   ${m.freimeldung?`<div class="mut" style="margin-top:6px">Freimeldung: ${esc(m.freimeldung)}</div>`:""}${m.termin?`<div class="mut">Termin: ${esc(m.termin)}</div>`:""}${m.zutritt?`<div style="color:var(--red)">${esc(m.zutritt)}</div>`:""}
+   <div class="row" style="align-items:flex-start;margin-top:10px">${ber&&ber.plan&&m.x!=null?`<div class="plan" style="width:300px"><img data-p="${esc(ber.plan)}"><div class="pin" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div></div>`:""}
+   <div style="flex:1"><label>Vorher-Fotos</label><div class="thumbs" data-f="${esc(JSON.stringify(m.fotos||[]))}"></div></div></div>
+   ${offen?`<div class="box"><h4>Aktion</h4><div class="row">${m.status==="freigemeldet"?'<button class="btn ok" id="aOk">Abnehmen</button><button class="btn no" id="aNo">Ablehnen</button>':'<button class="btn ok" id="aOk2">Abnehmen nach Foto</button>'}<button class="btn" id="aFrei">Freimelden (Foto nachgereicht)</button><button class="btn" id="aZt">Kein Zutritt</button><button class="btn" id="aTm">Termin</button></div><div id="aForm"></div></div>`:""}
+   <h4 style="margin:14px 0 4px">Verlauf</h4>${V.length?V.map(x=>`<div class="verl ${x.wirkung==="storniert"?"storniert":""}"><b>${TYP[x.typ]||x.typ}</b> · ${esc(STAMP(x.aufgenommen||x.erstellt))} · ${esc((x.melder_name||x.melder||"").split(" (")[0])} · <span class="mut">${HER[x.herkunft]||""}</span>${x.wirkung==="doppelt"?' <span class="tag gry">doppelt, nur Hinweis</span>':""}
+     ${x.status_neu?` → ${esc(x.status_neu)}`:""}${x.termin_am?` → ${new Date(x.termin_am).toLocaleDateString("de-DE")} ${esc(x.termin_zeit||"")}`:""}${x.foto_von?` · Foto von ${esc(x.foto_von)}`:""}${x.bemerkung?`<div>${esc(x.bemerkung)}</div>`:""}
+     ${(x.fotos||[]).length?`<div class="thumbs" data-f="${esc(JSON.stringify(x.fotos))}"></div>`:""}${x.wirkung!=="storniert"&&x.typ!=="storno"&&x.typ!=="neu"?`<button class="btn" style="font-size:12px;padding:2px 8px;margin-top:4px" data-st="${x.id}">zurücknehmen</button>`:""}</div>`).join(""):'<p class="mut">Noch keine Meldungen.</p>'}`;
+  fotosFuellen(bd); bd.querySelectorAll("img[data-p]").forEach(async i=>{ const u=await bild(i.dataset.p); if(u){ i.src=u; i.onclick=()=>gross(u); } });
+  const f=$("#aForm");
+  if($("#aOk")) $("#aOk").onclick=()=>abnehmen(m,true); if($("#aNo")) $("#aNo").onclick=()=>ablehnen(m,true);
+  if($("#aOk2")) $("#aOk2").onclick=()=>{ f.innerHTML=`<label>Bemerkung (Pflicht)</label><textarea id="xB">abgenommen nach Foto</textarea><div class="row" style="margin-top:6px"><button class="btn ok" id="xGo">Abnehmen</button></div><p class="mut">Ohne vorherige Freimeldung – bitte nur, wenn ein aussagekräftiges Foto vorliegt.</p>`; $("#xGo").onclick=()=>senden(m,{typ:"abnahme",bemerkung:$("#xB").value},"Abgenommen",true); };
+  if($("#aFrei")) $("#aFrei").onclick=()=>{ f.innerHTML=`<label>Foto(s) – Pflicht</label><input type="file" id="xF" accept="image/*" multiple><label>Foto geliefert von (Firma / Person) – Pflicht</label><input id="xV" style="width:100%" placeholder="z. B. Maler Meyer per Mail 10.12."><label>Was wurde gemacht?</label><textarea id="xB"></textarea><div class="row" style="margin-top:6px"><button class="btn pri" id="xGo">Freimelden</button></div><p class="mut">Wird als „Büro, nachgereicht“ gekennzeichnet.</p>`;
+    $("#xGo").onclick=async()=>{ const fs=[...$("#xF").files]; if(!fs.length) return toast("Bitte Foto wählen"); if(!$("#xV").value.trim()) return toast("Bitte angeben, wer das Foto geliefert hat"); $("#xGo").disabled=true;
+      try{ const cid=uid(); const paths=[]; for(let i=0;i<fs.length;i++){ const b=await jpeg(fs[i]); const p=`${m.projekt}/buero_${cid}_${i+1}.jpg`; await api("/storage/v1/object/fotos/"+p,{method:"POST",headers:{"Content-Type":"image/jpeg"},body:b}); paths.push(p); }
+        await senden(m,{typ:"frei",fotos:paths,foto_von:$("#xV").value.trim(),bemerkung:$("#xB").value.trim()},"Freigemeldet",true,cid); }catch(e){ toast("Fehler: "+e.message); $("#xGo").disabled=false; } }; };
+  if($("#aZt")) $("#aZt").onclick=()=>{ f.innerHTML=`<label>Grund – Pflicht</label><div class="row">${["nicht angetroffen","Tür nicht geöffnet","Schlüssel fehlt"].map(t=>`<button class="btn" data-z="${t}">${t}</button>`).join("")}</div><input id="xB" style="width:100%;margin-top:6px" placeholder="oder eigener Text"><div class="row" style="margin-top:6px"><button class="btn pri" id="xGo">Kein Zutritt eintragen</button></div>`;
+    f.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>$("#xB").value=b.dataset.z); $("#xGo").onclick=()=>{ if(!$("#xB").value.trim()) return toast("Bitte Grund angeben"); senden(m,{typ:"kein_zutritt",bemerkung:$("#xB").value.trim()},"Eingetragen",true); }; };
+  if($("#aTm")) $("#aTm").onclick=()=>{ f.innerHTML=`<div class="row"><div><label>Datum</label><input type="date" id="xD" value="${m.termin_am||""}"></div><div><label>Zeit (optional)</label><input id="xZ" placeholder="z. B. 8–12 Uhr"></div><div style="flex:1"><label>Wer / Bemerkung</label><input id="xB" style="width:100%" placeholder="z. B. Maler Meyer, Mieter informiert"></div></div><div class="row" style="margin-top:6px"><button class="btn pri" id="xGo">Termin speichern</button><button class="btn" id="xDel">Termin entfernen</button></div>`;
+    $("#xGo").onclick=()=>{ if(!$("#xD").value) return toast("Bitte Datum wählen"); senden(m,{typ:"termin",termin_am:$("#xD").value,termin_zeit:$("#xZ").value.trim(),bemerkung:$("#xB").value.trim()},"Termin gespeichert",true); };
+    $("#xDel").onclick=()=>senden(m,{typ:"termin",termin_am:null,bemerkung:"Termin entfernt"},"Termin entfernt",true); };
+  bd.querySelectorAll("[data-st]").forEach(b=>b.onclick=async()=>{ const g=prompt("Warum wird diese Meldung zurückgenommen? (Pflicht)"); if(!g||!g.trim()) return; await senden(m,{typ:"storno",bezug:b.dataset.st,bemerkung:g.trim()},"Zurückgenommen",true); }); }
+$("#dX").onclick=()=>$("#drawer").classList.remove("on");
+function jpeg(file){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>{ const s=Math.min(1,1600/Math.max(i.width,i.height)); const c=document.createElement("canvas"); c.width=Math.round(i.width*s); c.height=Math.round(i.height*s); c.getContext("2d").drawImage(i,0,0,c.width,c.height); c.toBlob(b=>b?res(b):rej(new Error("Bild nicht lesbar")),"image/jpeg",0.8); URL.revokeObjectURL(i.src); }; i.onerror=()=>rej(new Error("Bild nicht lesbar")); i.src=URL.createObjectURL(file); }); }
+async function senden(m,x,msg,neuDet,cid){ try{
+    await api("/rest/v1/meldungen",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(Object.assign({client_id:"b-"+(cid||uid()),projekt:m.projekt,ref:m.ref,bereich:m.bereich,herkunft:"buero",aufgenommen:new Date().toISOString()},x))});
+    const n=(await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&select=*`))[0]; if(n) Object.assign(m,n);
+    toast(msg); if(neuDet) det(m); render(); }
+  catch(e){ toast("Nicht angenommen: "+e.message); } }
+function abnehmen(m,neuDet){ return senden(m,{typ:"abnahme",bemerkung:"abgenommen nach Foto"},"Abgenommen",neuDet); }
+function ablehnen(m,neuDet){ const g=prompt("Warum wird die Freimeldung abgelehnt? (Pflicht, geht als Hinweis an die Abnahme-App)"); if(!g||!g.trim()) return; return senden(m,{typ:"ablehnung",bemerkung:g.trim()},"Abgelehnt – wieder offen",neuDet); }
+
+/* ---------- Gewerkelisten (Druck / PDF) ---------- */
+function vListe(){ const gws=[...new Set(M.filter(m=>!OK.includes(m.status)).map(m=>m.gewerk||"(ohne Gewerk)"))].sort();
+  $("#main").innerHTML=`<div class="card"><b>Gewerkeliste drucken oder als PDF speichern</b><p class="mut">Offene Positionen je Gewerk mit Grundrissausschnitt und Vorher-Foto. Drucken über den Browser (Ziel „Als PDF speichern“). ${PRJ?"":"Tipp: oben ein Objekt wählen."}</p>
+   <div class="filters"><div><label>Gewerk</label><select id="lg">${gws.map(g=>`<option>${esc(g)}</option>`).join("")}</select></div>
+   <div><label>Firma (für den Kopf)</label><input id="lf" placeholder="z. B. Malerbetrieb Meyer"></div>
+   <div><label>Rückmeldung bis</label><input id="ld" type="date"></div>
+   <div><label>&nbsp;</label><label style="margin:0;color:inherit"><input type="checkbox" id="lfm"> freigemeldete mit aufnehmen</label></div>
+   <div><label>&nbsp;</label><button class="btn pri" id="lgo">Vorschau &amp; drucken</button></div></div>
+   <p class="mut" id="ln"></p></div><div id="lprev"></div>`;
+  const cnt=()=>{ const g=$("#lg").value; $("#ln").textContent=liste(g).length+" Positionen"; }; $("#lg").onchange=cnt; $("#lfm").onchange=cnt; cnt();
+  $("#lgo").onclick=()=>drucken($("#lg").value,$("#lf").value.trim(),$("#ld").value); }
+function liste(g){ const fm=$("#lfm")&&$("#lfm").checked; return M.filter(m=>(m.gewerk||"(ohne Gewerk)")===g&&!OK.includes(m.status)&&(fm||m.status!=="freigemeldet")).sort((a,b)=>(a.projekt+String(a.sortierung).padStart(8,"0"))>(b.projekt+String(b.sortierung).padStart(8,"0"))?1:-1); }
+async function drucken(g,firma,bis){ const L=liste(g); if(!L.length) return toast("Keine offenen Positionen");
+  $("#lgo").disabled=true; $("#lgo").textContent="Bilder werden geladen …";
+  const D=$("#druck"); const heute=new Date().toLocaleDateString("de-DE"); const nach=[...new Set(L.map(m=>m.projekt))];
+  let h=""; for(const nr of nach){ const A=L.filter(m=>m.projekt===nr); const p=P.find(x=>x.nr===nr)||{nr,name:nr};
+    h+=`<div class="pg"><div style="display:flex;justify-content:space-between;border-bottom:2px solid #43444c;padding-bottom:6px;margin-bottom:6px"><div><b style="font-size:15px">Mängelliste ${esc(g)}</b><br>${esc(p.nr)} · ${esc(p.name)}${p.ort?", "+esc(p.ort):""}${firma?`<br>Firma: <b>${esc(firma)}</b>`:""}</div><div style="text-align:right">IGF Ingenieurgesellschaft mbH<br>Stand ${heute} · ${A.length} Positionen${bis?`<br><b>Rückmeldung bis ${new Date(bis).toLocaleDateString("de-DE")}</b>`:""}</div></div>`;
+    for(const m of A){ const ber=B[m.projekt+"|"+m.bereich]; const pu=ber&&ber.plan&&m.x!=null?await bild(ber.plan):null; const fu=(m.fotos||[]).length?await bild(m.fotos[0]):null;
+      h+=`<div class="dpos"><div><b>${esc(m.bereich_name||m.bereich)} · ${m.art==="cl"?"Checkliste":"Pos."} ${esc(m.nr)}</b>${m.raum?" · "+esc(m.raum):""}${m.bis?` · bis ${esc(m.bis)}`:""}<div style="margin:3px 0">${esc(m.text)}</div>${m.termin?`<div>Termin: ${esc(m.termin)}</div>`:""}${m.zutritt?`<div>Letzter Versuch: ${esc(m.zutritt)}</div>`:""}${fu?`<img class="v" src="${fu}">`:""}
+        <div style="margin-top:4px">erledigt am <span class="feld"></span> &nbsp; durch <span class="feld"></span> &nbsp; ☐ Foto gemacht</div></div><div>${pu?`<div class="dplan"><img src="${pu}"><div class="pin" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div></div>`:""}</div></div>`; }
+    h+=`<p style="margin-top:8px">Bitte jede erledigte Position mit Datum, Name und Foto zurückmelden. Freigemeldet ist eine Position erst nach Kontrolle durch die IGF-Bauleitung.</p></div>`; }
+  D.innerHTML=h; $("#lgo").disabled=false; $("#lgo").textContent="Vorschau & drucken";
+  await Promise.all([...D.querySelectorAll("img")].map(i=>i.complete?0:new Promise(r=>{ i.onload=i.onerror=r; })));
+  window.print(); }
+
+/* ---------- Start ---------- */
+function start(msg){ $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=true; $("#who").textContent="";
+  $("#main").innerHTML=`<div class="card login"><b>Anmelden</b><p class="mut">Büro-Ansicht für Bauleitung und Mängelmanagement. Zugang wie in der Handy-App.</p><label>E-Mail</label><input id="lE" type="email" value="${esc(LS.get("mail",""))}"><label>Passwort</label><input id="lP" type="password"><div style="height:10px"></div><button class="btn pri" id="lOk" style="width:100%">Anmelden</button><div class="err" id="lErr">${esc(msg||"")}</div></div>`;
+  const go=async()=>{ $("#lErr").textContent=""; try{ LS.set("mail",$("#lE").value.trim()); await login($("#lE").value.trim(),$("#lP").value); await pruefen(); }catch(e){ $("#lErr").textContent=e.message; } };
+  $("#lOk").onclick=go; $("#lP").onkeydown=e=>{ if(e.key==="Enter") go(); }; }
+async function pruefen(){ const n=(await J(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`)).find(x=>x.aktiv!==false);
+  if(!n) return abmelden(`Zugang ${SES.email} ist nicht freigegeben.`);
+  if(!["admin","bauleitung"].includes(n.rolle)) return abmelden(`Die Büro-Ansicht ist für die Bauleitung (${n.kuerzel} ist „${n.rolle}“). Bitte die Handy-App nutzen.`);
+  ICH=n; LS.set("ich",n); $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=false; $("#who").textContent=`${n.kuerzel} (${n.name})`; await laden(); }
+$("#nav").onclick=e=>{ const t=e.target.dataset.t; if(t){ TAB=t; render(); } };
+$("#prj").onchange=()=>{ PRJ=$("#prj").value; LS.set("prj",PRJ); F.be=""; laden(); };
+$("#bOut").onclick=()=>abmelden(""); $("#bAkt").onclick=()=>laden();
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#drawer").classList.remove("on"); $("#big").style.display="none"; } });
+(async()=>{ const l=new Image(); l.onload=()=>{}; if(SES){ try{ await pruefen(); }catch(e){ start(e.message); } } else start(); })();
+</script>
+</body>
+</html>

@@ -202,7 +202,8 @@ async function enqueue(m){ const e={client_id:uid(),m:Object.assign({},m,{aufgen
 async function qInfo(){ const a=await qAll(); const q=$("#q"); if(a.length){ q.classList.add("on"); q.textContent=`${a.length} Meldung${a.length>1?"en":""} warte${a.length>1?"n":"t"} auf Übertragung${navigator.onLine?" …":" (kein Netz)"}`; } else { q.classList.remove("on"); q.textContent=""; } return a; }
 async function sync(){
   if(DEMO){ const a=await qAll(); for(const e of a){ const m=e.m, L=M[m.projekt]||[];
-      if(m.ref){ const x=L.find(y=>y.ref===m.ref); if(x){ x.status="freigemeldet"; x.freimeldung=`${(PROFIL&&PROFIL.kuerzel)||""} · ${STAMP(m.aufgenommen)}`; } }
+      if(m.ref&&m.typ==="kein_zutritt"){ const x=L.find(y=>y.ref===m.ref); if(x) x.zutritt=`kein Zutritt · ${(PROFIL&&PROFIL.kuerzel)||""} · ${STAMP(m.aufgenommen)} · ${m.bemerkung}`; }
+      else if(m.ref){ const x=L.find(y=>y.ref===m.ref); if(x){ x.status="freigemeldet"; x.freimeldung=`${(PROFIL&&PROFIL.kuerzel)||""} · ${STAMP(m.aufgenommen)}`; } }
       else L.push({x:m.x,y:m.y,projekt:m.projekt,ref:"n"+e.client_id.slice(0,8),art:"pos",bereich:m.bereich==="?"?"AUS":m.bereich,bereich_name:(L.find(y=>y.bereich===m.bereich)||{}).bereich_name||"Außenanlagen",nr:"neu",raum:m.raum,gewerk:m.gewerk,text:m.text,status:"offen",sortierung:99999,fotos:[]});
       await cPut("m_"+m.projekt,L); await qDel(e.client_id);
       const sent=LS.get("sent",[]); sent.unshift({t:STAMP(m.aufgenommen),w:m.melder_name,p:m.projekt,b:m.bereich,typ:m.typ,txt:m.text||m.bemerkung||"",ref:m.ref||""}); LS.set("sent",sent.slice(0,100)); }
@@ -222,10 +223,12 @@ async function sync(){
         paths.push(p);
       }
       const row=Object.assign({},e.m,{client_id:e.client_id,fotos:paths});
-      await api("/rest/v1/meldungen?on_conflict=client_id",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(row)});
-      if(row.ref&&row.typ==="frei"){ try{ await api(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(row.projekt)}&ref=eq.${encodeURIComponent(row.ref)}&status=neq.erledigt`,{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({status:"freigemeldet",freimeldung:`${(PROFIL&&PROFIL.kuerzel)||row.melder_name} · ${STAMP(row.aufgenommen)}`})}); }catch(_){} }
+      let abgew=null;
+      try{ await api("/rest/v1/meldungen?on_conflict=client_id",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(row)}); }
+      catch(err){ if(err.status===400&&/P0001/.test(err.body||"")){ try{ abgew=JSON.parse(err.body).message; }catch(_){ abgew="abgelehnt"; } } else throw err; }
       await qDel(e.client_id);
-      const sent=LS.get("sent",[]); sent.unshift({t:STAMP(row.aufgenommen),w:row.melder_name,p:row.projekt,b:row.bereich,typ:row.typ,txt:row.text||row.bemerkung||"",ref:row.ref||""}); LS.set("sent",sent.slice(0,100));
+      const sent=LS.get("sent",[]); sent.unshift({t:STAMP(row.aufgenommen),w:row.melder_name,p:row.projekt,b:row.bereich,typ:row.typ,txt:(abgew?"NICHT ANGENOMMEN: "+abgew+" – ":"")+(row.text||row.bemerkung||""),ref:row.ref||""}); LS.set("sent",sent.slice(0,100));
+      if(abgew) await ask("Meldung nicht angenommen: "+abgew,"OK");
     }
     if(a.length){ toast("Meldungen übertragen"); await refresh(true); }
   }catch(e){ console.warn(e); $("#q").textContent+=" – Fehler: "+e.message; }
@@ -240,13 +243,14 @@ function netUI(){ const n=$("#net"); n.textContent=(navigator.onLine?"online":"o
 const PRJ = nr => C.projekte.find(p=>p.nr===nr)||{nr,name:nr};
 const offen = m => !(m.status==="erledigt"||m.status==="akzeptiert");
 let PENDING=new Set();
-async function pendRefs(){ const a=await qAll(); PENDING=new Set(a.filter(e=>e.m.ref).map(e=>e.m.projekt+"|"+e.m.ref)); }
+async function pendRefs(){ const a=await qAll(); PENDING=new Set(a.filter(e=>e.m.ref&&e.m.typ==="frei").map(e=>e.m.projekt+"|"+e.m.ref)); }
 function stTag(m){ if(PENDING.has(m.projekt+"|"+m.ref)) return '<span class="tag blu">gemeldet (wartet)</span>';
   if(m.status==="freigemeldet") return `<span class="tag blu">freigemeldet${m.freimeldung?" · "+esc(m.freimeldung):""}</span>`;
   if(m.status==="erledigt") return '<span class="tag grn">erledigt</span>';
   if(m.status==="akzeptiert") return '<span class="tag gry">als Bestand akzeptiert</span>';
   if(m.status==="Restarbeit") return '<span class="tag">Restarbeit</span>';
   return '<span class="tag">offen</span>'; }
+function exTag(m){ return (m.zutritt&&offen(m)?' <span class="tag org">kein Zutritt</span>':"")+(m.termin&&offen(m)?` <span class="tag gry">Termin ${esc(m.termin.split(" · ")[0])}</span>`:""); }
 function bereiche(nr){ const map=new Map(); (B[nr]||[]).forEach(b=>map.set(b.bereich,{k:b.bereich,name:b.name||b.bereich,all:0,open:0,sort:b.sortierung||0,b}));
   for(const m of (M[nr]||[])){ if(!map.has(m.bereich)) map.set(m.bereich,{k:m.bereich,name:m.bereich_name||m.bereich,all:0,open:0,sort:m.sortierung}); const b=map.get(m.bereich); if(!b.b) b.sort=Math.min(b.sort,m.sortierung); b.all++; if(offen(m)&&m.status!=="freigemeldet") b.open++; }
   return [...map.values()].sort((a,b)=>a.sort-b.sort); }
@@ -359,7 +363,7 @@ function vBer(el,v){ const all=(M[v.p]||[]).filter(m=>m.bereich===v.b); const be
   el.innerHTML=`<div class="seg"><button data-f="o" class="${v.f!=="a"?"on":""}">offen</button><button data-f="a" class="${v.f==="a"?"on":""}">alle (${all.length})</button></div>
    ${ber&&ber.plan?planHtml()+`<p class="hint">Pin antippen öffnet die Position. Orange = offen, blau = freigemeldet, grün = erledigt.${ohne?` ${ohne} Position(en) ohne Pin (z. B. Checkliste) nur in der Liste.`:""}</p>`:""}
    <button class="btn sec" id="bNeu">+ Neuen Mangel in ${esc(name)} melden</button>
-   <div class="list">${L.map(m=>`<div class="item" data-r="${esc(m.ref)}"><div class="t">${m.art==="cl"?"Checkliste ":"Pos. "}${esc(m.nr)} · ${esc(m.text||"").slice(0,120)}</div><div class="m">${stTag(m)}${esc([m.raum,m.gewerk,m.bis?"bis "+m.bis:"",(m.fotos||[]).length?"📷 "+m.fotos.length:""].filter(Boolean).join(" · "))}</div></div>`).join("")||'<div class="item">Keine offenen Positionen.</div>'}</div>`;
+   <div class="list">${L.map(m=>`<div class="item" data-r="${esc(m.ref)}"><div class="t">${m.art==="cl"?"Checkliste ":"Pos. "}${esc(m.nr)} · ${esc(m.text||"").slice(0,120)}</div><div class="m">${stTag(m)}${exTag(m)} ${esc([m.raum,m.gewerk,m.bis?"bis "+m.bis:"",(m.fotos||[]).length?"📷 "+m.fotos.length:""].filter(Boolean).join(" · "))}</div></div>`).join("")||'<div class="item">Keine offenen Positionen.</div>'}</div>`;
   el.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ VIEW=Object.assign({},v,{f:b.dataset.f}); history.replaceState(VIEW,""); render(); });
   el.querySelectorAll("[data-r]").forEach(d=>d.onclick=()=>go({s:"det",p:v.p,r:d.dataset.r}));
   $("#bNeu").onclick=()=>go({s:"neu",p:v.p,b:v.b});
@@ -370,17 +374,24 @@ function wirePhoto(){ $("#bCam").onclick=()=>pickPhoto(true); $("#bGal").onclick
 function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.innerHTML='<div class="card">Position nicht gefunden. Liste aktualisieren.</div>'; return; }
   $("#ttl").textContent=(m.bereich_name||m.bereich)+" · "+(m.art==="cl"?"Checkliste ":"Pos. ")+m.nr;
   const pend=PENDING.has(m.projekt+"|"+m.ref);
-  el.innerHTML=`<div class="card"><div>${stTag(m)}</div><p style="margin:8px 0;font-weight:600">${esc(m.text)}</p>
+  el.innerHTML=`<div class="card"><div>${stTag(m)}${exTag(m)}</div><p style="margin:8px 0;font-weight:600">${esc(m.text)}</p>
    <div class="hint">${esc([m.raum,m.gewerk,m.bis?"erledigen bis "+m.bis:""].filter(Boolean).join(" · "))}</div>${m.x!=null&&BER(m.projekt,m.bereich)&&BER(m.projekt,m.bereich).plan?`<label>Lage im Grundriss</label>`+planHtml():""}
+   ${m.termin?`<div class="stand"><b>Termin:</b> ${esc(m.termin)}</div>`:""}${m.zutritt?`<div class="stand" style="border-left-color:var(--org)"><b>Letzter Versuch:</b> ${esc(m.zutritt)}</div>`:""}
    ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}${(m.fotos||[]).length?`<label>Vorher-Fotos (${m.fotos.length}) – antippen zum Vergrößern</label><div class="thumbs" id="vor"></div>`:'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}</div>
-   <div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
+   ${!offen(m)?'<div class="card"><b>Abgenommen</b><p class="hint">Diese Position ist abgenommen. Eine Freimeldung ist nicht mehr möglich.</p></div>':`<div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
    ${photoBlock()}
    <label>Was wurde gemacht? (optional) ${micBtn("fBem")}</label><textarea id="fBem" placeholder="z. B. Fenster eingestellt, Silikon erneuert"></textarea>
    <div style="height:10px"></div><button class="btn ok" id="bFrei">✓ Als erledigt freimelden</button>
-   <p class="hint">Die Freimeldung wird im Büro geprüft und in der Abnahme-App übernommen.</p></div>`;
-  wirePhoto(); wireMics();
+   <p class="hint">Die Freimeldung wird im Büro geprüft und in der Abnahme-App übernommen.</p></div>
+   <div class="card"><b>Kein Zutritt?</b><p class="hint">Wenn du den Mangel nicht beheben konntest, weil niemand da war oder nicht geöffnet hat – kurz festhalten, dann sieht das Büro den Versuch.</p>
+   <div class="row" style="display:flex;flex-wrap:wrap;gap:6px">${["nicht angetroffen","Tür nicht geöffnet","Schlüssel fehlt"].map(t=>`<button class="btn" data-zt="${t}" style="flex:1 1 30%;padding:8px 6px;font-size:15px">${t}</button>`).join("")}</div>
+   <label>oder eigener Text ${micBtn("fZt")}</label><input id="fZt" placeholder="z. B. Mieter bittet um Termin nach 16 Uhr"><div style="height:8px"></div><button class="btn" id="bZt">Kein Zutritt melden</button></div>`}`;
+  if(offen(m)) wirePhoto(); wireMics();
   if(m.x!=null) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
   (async()=>{ const v=$("#vor"); if(!v) return; for(const p of m.fotos){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u); v.appendChild(d); } })();
+  const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); toast("„Kein Zutritt“ gemeldet"); history.back(); };
+  if(!offen(m)) return;
+  el.querySelectorAll("[data-zt]").forEach(b=>b.onclick=()=>zt(b.dataset.zt)); $("#bZt").onclick=()=>zt($("#fZt").value);
   $("#bFrei").onclick=async()=>{ if(!PH.length&&!(await ask("Ohne Foto freimelden? Ein Foto ist der Nachweis.","Ohne Foto freimelden"))) return;
     await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"frei",raum:m.raum||"",gewerk:m.gewerk||"",text:m.text||"",bemerkung:$("#fBem").value.trim()});
     toast(navigator.onLine?"Freimeldung wird übertragen":"Gespeichert – wird übertragen, sobald Netz da ist"); history.back(); }; }
