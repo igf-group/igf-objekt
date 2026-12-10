@@ -135,7 +135,19 @@ function abmelden(msg){ SES=null; ICH=null; LS.set("ses",null); LS.set("ich",nul
 /* ---------- Daten ---------- */
 let P=[], M=[], B={}, MEL={}, TAB=LS.get("tab","pruef"), PRJ=LS.get("prj","");
 const URLS={};
-async function bild(p){ if(!p) return null; if(URLS[p]) return URLS[p]; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+p)).blob(); return URLS[p]=URL.createObjectURL(b); }catch(e){ return null; } }
+/* Testbilder für das Demo-Objekt (Pfade "demo:…") */
+const DEMO_R={"01":[{n:1,name:"Flur",x:.5,y:.62},{n:2,name:"Bad",x:.2,y:.25},{n:3,name:"Wohnen",x:.72,y:.3},{n:4,name:"Schlafen",x:.2,y:.75},{n:5,name:"Küche",x:.8,y:.78}],
+ "02":[{n:1,name:"Flur",x:.5,y:.62},{n:2,name:"Bad",x:.2,y:.25},{n:3,name:"Küche",x:.72,y:.3},{n:4,name:"Schlafen",x:.2,y:.75},{n:5,name:"Wohnen",x:.8,y:.78}],
+ "AUS":[{n:1,name:"Zuwegung",x:.5,y:.8},{n:2,name:"Müllplatz",x:.15,y:.25},{n:3,name:"Stellplätze",x:.78,y:.3}]};
+function demoPlan(k){ if(k==="EG"){ const c=document.createElement("canvas"); c.width=1000; c.height=600; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,1000,600); g.strokeStyle="#222"; g.lineWidth=12; g.strokeRect(20,30,960,390); g.beginPath(); g.moveTo(500,30); g.lineTo(500,420); g.stroke(); g.fillStyle="#ddd"; g.fillRect(380,430,240,150); g.fillStyle="#666"; g.font="22px sans-serif"; g.textAlign="center"; g.fillText("Treppenhaus",500,510); return c.toDataURL("image/jpeg",0.8); } const c=document.createElement("canvas"); c.width=1000; c.height=700; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,1000,700); g.strokeStyle="#222"; g.lineWidth=10;
+  if(k==="AUS"){ g.fillStyle="#e8f0e0"; g.fillRect(0,0,1000,700); g.fillStyle="#ccc"; g.fillRect(300,450,400,250); g.fillRect(40,60,220,240); g.fillRect(560,60,400,300); g.strokeRect(330,0,340,330); }
+  else { g.strokeRect(20,20,960,660); g.beginPath(); [[400,20,400,360],[20,360,980,360],[400,520,400,680],[600,360,600,680],[620,20,620,360]].forEach(([a,b,c2,d])=>{g.moveTo(a,b);g.lineTo(c2,d)}); g.stroke(); g.fillStyle="#fff"; [[400,250,10,70],[250,355,80,10],[700,355,80,10],[400,440,10,60],[600,440,10,60]].forEach(r=>g.fillRect(...r)); }
+  g.fillStyle="#555"; g.font="bold 26px sans-serif"; g.textAlign="center"; (DEMO_R[k]||[]).forEach(r=>g.fillText(`R${r.n} ${r.name}`,r.x*1000,r.y*700)); g.font="20px sans-serif"; g.fillStyle="#999"; g.fillText("Testgrundriss "+k,500,690);
+  return c.toDataURL("image/jpeg",0.8); }
+function demoImg(path){ if(path.startsWith("demo:plan_")) return demoPlan(path.slice(10)); const c=document.createElement("canvas"); c.width=640; c.height=480; const x=c.getContext("2d"); const h=[...path].reduce((a,ch)=>a*31+ch.charCodeAt(0)>>>0,7);
+  x.fillStyle=`hsl(${h%360},35%,72%)`; x.fillRect(0,0,640,480); x.fillStyle="rgba(0,0,0,.08)"; for(let i=0;i<12;i++) x.fillRect((h*(i+3))%640,(h*(i+7))%480,80,50);
+  x.fillStyle="#1d2530"; x.font="bold 34px sans-serif"; x.textAlign="center"; x.fillText(path.includes("nach")?"Testfoto (nachher)":"Testfoto (vorher)",320,220); x.font="24px sans-serif"; x.fillText(path.replace("demo:","").replace(/_/g," · "),320,265); return c.toDataURL("image/jpeg",0.7); }
+async function bild(p){ if(!p) return null; if(URLS[p]) return URLS[p]; if(String(p).startsWith("demo:")) return URLS[p]=demoImg(p); try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+p)).blob(); return URLS[p]=URL.createObjectURL(b); }catch(e){ return null; } }
 async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML='<div class="card">Daten werden geladen …</div>';
   P=await J("/rest/v1/projekte?select=*&order=sortierung.asc");
   const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};

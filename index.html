@@ -106,7 +106,7 @@ function demoPlan(k){ if(k==="EG"){ const c=document.createElement("canvas"); c.
   return c.toDataURL("image/jpeg",0.8); }
 function demoImg(path){ if(path.startsWith("demo:plan_")) return demoPlan(path.slice(10)); const c=document.createElement("canvas"); c.width=640; c.height=480; const x=c.getContext("2d"); const h=[...path].reduce((a,ch)=>a*31+ch.charCodeAt(0)>>>0,7);
   x.fillStyle=`hsl(${h%360},35%,72%)`; x.fillRect(0,0,640,480); x.fillStyle="rgba(0,0,0,.08)"; for(let i=0;i<12;i++) x.fillRect((h*(i+3))%640,(h*(i+7))%480,80,50);
-  x.fillStyle="#1d2530"; x.font="bold 34px sans-serif"; x.textAlign="center"; x.fillText("Testfoto (vorher)",320,220); x.font="24px sans-serif"; x.fillText(path.replace("demo:","").replace(/_/g," · "),320,265); return c.toDataURL("image/jpeg",0.7); }
+  x.fillStyle="#1d2530"; x.font="bold 34px sans-serif"; x.textAlign="center"; x.fillText(path.includes("nach")?"Testfoto (nachher)":"Testfoto (vorher)",320,220); x.font="24px sans-serif"; x.fillText(path.replace("demo:","").replace(/_/g," · "),320,265); return c.toDataURL("image/jpeg",0.7); }
 const DEMO_USERS0=[{email:"frank.stall@igf-ing.de",pw:"demo",name:"Frank Stall",kuerzel:"FS",rolle:"bauleitung",aktiv:true},
   {email:"steffen.horstmann@igf-ing.de",pw:"demo",name:"Steffen Horstmann",kuerzel:"SH",rolle:"monteur",aktiv:true},
   {email:"test.monteur@beispiel.de",pw:"demo",name:"Test Monteur",kuerzel:"TM",rolle:"monteur",aktiv:false}];
