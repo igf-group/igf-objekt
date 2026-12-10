@@ -57,6 +57,17 @@ tr.r:hover{background:#f6f8fb;cursor:pointer}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .box{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}
 .box h4{margin:0 0 6px;font-size:14px}
+.reiter{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 0;border-bottom:2px solid var(--dark)}
+.reiter button{border:1px solid var(--line);border-bottom:0;background:#e9ebee;border-radius:7px 7px 0 0;padding:6px 10px;font:inherit;cursor:pointer;line-height:1.15;text-align:left}
+.reiter button.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+.reiter small{display:block;font-size:11px;opacity:.85}
+.reiter i{font-style:normal;font-size:11px;font-weight:700;border-radius:8px;padding:0 5px;margin-left:4px;background:#b7c2cc;color:#fff}.reiter i.o{background:var(--org)}.reiter i.f{background:var(--blu)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0}
+.seg button{border:0;background:#fff;padding:6px 14px;font:inherit;cursor:pointer}.seg button.on{background:var(--dark);color:#fff}
+.objwrap{display:grid;grid-template-columns:minmax(320px,46%) 1fr;gap:14px;align-items:start}
+@media(max-width:1000px){.objwrap{grid-template-columns:1fr}}
+.pin.o{background:var(--org)}.pin.f{background:var(--blu)}.pin.e{background:var(--grn)}.pin.z{background:var(--red)}
+.plan .pin{cursor:pointer}
 #big{position:fixed;inset:0;background:#000c;z-index:40;display:none;align-items:center;justify-content:center;cursor:zoom-out}
 #big img{max-width:96vw;max-height:94vh}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;z-index:50}
@@ -85,7 +96,7 @@ tr.r:hover{background:#f6f8fb;cursor:pointer}
   <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAvCAYAAAClgknJAAAGf0lEQVR4Xs2aB4hdRRSGZxPdxBJ71KgxoGCJxq6IgooNFVGxR8FGVAyiWBBFsfeKLSaKqDGJIvaK2Bs2FCEauwiCvfdEk0/+y5n17DB33n1v3yZ7YOGV82bOnPnnP/+cuz1A6KINDyHMt/EmhBCm2OvJIYTZ9tr7DNy0gC78DYPqT2MtDZwL/ML/ptfn2Xfy8f4Dmn9APwZ6gMVcAg4APnKBz4fqL5q+k0+cV7/VGB3H0fEPgeFu4g2Bh1yg/wAL3Hu91mfRHobqN3F+P1ZbMbXlbBP67R8FXAj8aZH9m2Q8Ne2GfGR/ARcBy2TGbRxXY8cMXA5M4BIDa2Le92PgoE5h1XQBfosnAI8U4NLUUlg9CmzULqxaLcDDRVt9sW29rBVcmpqH1d/AJcCyTWFVt4CUXQ6GaqujtQOXpubH/ASqOVuyVW4BHi4bA491AS5NLYXV48AmJVj5BXi4aAsvhWpLuwmXpuZhNRe4rA5WOXaZCHw6yHBpah5WiumQFFZ+B7RVTyxEuDS1FFaKcdO4EB3WcSGEY0MIJ4cQRpgY6wkhDBu40uqqLQghSHlKDM4NIVwTQpiqBdwSQphkU+mL3hCqBQxF0wLmWaJlt8czsDfwwRDBfZ2l1Xs/qdq4gCiDJXn/sBFSJbmoLNVPKqZRP/Wx0OLudI8HHhwChzk9vJIvXsEq5n4sJG3utf2+wPuLCFYeLrpDSDj6qtwXpz5cFRjrHLSyeLtaCjgH+H0hwcrDRRL9Aqgke7zFeaSsAYzRF7eZhj8f6DVnyQnvvD5w3yDCKoWLLkcbJEmNEkdxnW0XpulagII+EvgZ+ALYp2677Lv3ugwrD5cPgf0L8+8JfA78BhwDjPSVeDlgigX3JLBOTQaWtAxoEFmnbOXhIuZLL/0eAWs7UXkrsGKMLdKod94ceM2CkzZfogaD6wL3dgCrFC4PQMV8MZmKJcJF6BC0tdi3gK0SvyILHQ78CHyV6ST4Be8FvNsQVh4uYjgxXZZdDK6CtFoyRyd+ffPHAta3JXZ4Y6tDsvoGC+7ZQqa0S2cBv9bAysNMjKZDKIaL3Q2fEEFXEJZNA1YwP8Xk/fT5KA0wAyrNfVJycfDOUn+v2KBXuslFt+nk9ySw8u2U+4H1aih7pF1ZZW8AW9bASjGfYDHP0pvRlhHZHGCH5Ie+uB0G/AB8l9HmfiFii9luIWIuz27y9eOKeb40JjyqDi7Adg6u2sXRnoXWgqrhJLsbWK0mU9Ih15rfy1BdO3MHcIS1GHUIIxHk6svTNtZNUDGhJ5YI5VWAO81PMSrWas4cC+0OfAbMA051rb90crVAXrJBr0uufH43/OJihRcVX26/fR0q5sslIcJFTTDFtEeJhTx9KdgzrHUimb1jAVaHAt8DPwFHZFgl1VhqYn1jDJf6+4VHuIi5znTU2i+RkXWUkdxuSCNFrtfhlP7IZVQd6atdRrdwftFfSvJ587m+sGOCi4hFpkM/Ls26vVfMvRr8DuPa0uHZGaoyL1idVoCVunYvOArUeRG7xMW96u+zxmC+jXOi9VnVg9q1sOvaOdWHGRpkTeCqmux5WGnlOhOiXEncXQoTqLMhWKkQRriIwXzR8nDZHiqm0thKUDwr6bnbzKkEJWWsZyGfvanA8jWwEjvNsgVLoZakuIqgilGdJB4DzLSxBNHVayCqgnqj+b3oe6gR956TlT3xvKrqpBZZk4QQrE6vO2QFdlHhFLuIJHZqARcRRK729NNCvjOnMq+KK3szI6JyuFU/c7dMICkMIlwU/CmF6i+46MzIBHERhRLS7/GUz1B87YPTpeI5G+RmJ2OjLvGFZrr5SV165og+gstd5iMI6n2O0TxcxFrFJzm5BeRgFbk7XiTqDuO2wDv2OEniLgavTCvjOqglqSJ2EVy+HUh32i8qhVWsnm8DWxdwO9naM6JDBa3gRZF+lz0LeXa5IhGLkZGyyc5+mClCHla6fDxjUNDtaKUa/SKJroKkQqji1AouqVxv9OCv6QJysNLj0q+tY3Fcga184J7tdA8XXDRG2jZp/Oi1nQVEXw8rlXM9R5AJ+9tkaLNUjNT3jzKmo4ffnSwgx1a6pDxlC1GbZmUHq4hh3zSQhFarJjdWWzG15Zw5G+mzNF1MdIfWoT3e+UtnSbsILkPmSX0dW0m86eG3ug/qbqj0606sh9q+w1Fkl0yysp9Vh6WL5v8TZXwIYaY9KJkYQpgzGP+t8h8MDmRoZe15XwAAAABJRU5ErkJggg==" alt="IGF" style="height:24px">
   <h1>IGF Abnahme · Büro</h1>
   <nav id="nav" hidden>
-    <button data-t="pruef">Zu prüfen</button><button data-t="alle">Alle Mängel</button><button data-t="liste">Gewerkelisten</button>
+    <button data-t="obj">Wohnungen</button><button data-t="pruef">Zu prüfen</button><button data-t="alle">Alle Mängel</button><button data-t="liste">Gewerkelisten</button>
   </nav>
   <span class="sp"></span>
   <select id="prj" hidden></select>
@@ -133,7 +144,7 @@ async function nochDa(){ try{ const n=(await J(`/rest/v1/nutzer?select=email&ema
 function abmelden(msg){ SES=null; ICH=null; LS.set("ses",null); LS.set("ich",null); start(msg); }
 
 /* ---------- Daten ---------- */
-let P=[], M=[], B={}, MEL={}, TAB=LS.get("tab","pruef"), PRJ=LS.get("prj","");
+let P=[], M=[], B={}, MEL={}, TAB=LS.get("tab","obj"), BER=LS.get("ber",""), ART=LS.get("art","pos"), PRJ=LS.get("prj","");
 const URLS={};
 /* Testbilder für das Demo-Objekt (Pfade "demo:…") */
 const DEMO_R={"01":[{n:1,name:"Flur",x:.5,y:.62},{n:2,name:"Bad",x:.2,y:.25},{n:3,name:"Wohnen",x:.72,y:.3},{n:4,name:"Schlafen",x:.2,y:.75},{n:5,name:"Küche",x:.8,y:.78}],
@@ -152,7 +163,7 @@ async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML=
   P=await J("/rest/v1/projekte?select=*&order=sortierung.asc");
   const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};
   for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
-    (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
+    (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan,sortierung`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
   const fm=M.filter(m=>m.status==="freigemeldet"); MEL={};
   for(let i=0;i<fm.length;i+=40){ const part=fm.slice(i,i+40); const refs=part.map(m=>'"'+m.ref+'"').join(",");
     const L=await J(`/rest/v1/meldungen?ref=in.(${encodeURIComponent(refs)})&typ=eq.frei&select=*&order=erstellt.asc`); L.forEach(x=>{ (MEL[x.projekt+"|"+x.ref]=MEL[x.projekt+"|"+x.ref]||[]).push(x); }); }
@@ -171,7 +182,7 @@ const ueberf=m=>{ if(!m.bis||OK.includes(m.status)) return false; const a=/(\d{1
 /* ---------- Ansichten ---------- */
 let F=LS.get("f",{q:"",st:"offen",gw:"",be:"",zt:false,tm:false}), SORT=LS.get("sort",["sortierung",1]);
 function render(){ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===TAB)); LS.set("tab",TAB);
-  if(TAB==="pruef") vPruef(); else if(TAB==="liste") vListe(); else vAlle(); }
+  if(TAB==="obj") vObj(); else if(TAB==="pruef") vPruef(); else if(TAB==="liste") vListe(); else vAlle(); }
 function kpis(){ const a=M, n=s=>a.filter(s).length;
   return `<div class="kpi"><div><b>${n(m=>!OK.includes(m.status)&&m.status!=="freigemeldet")}</b><small>offen</small></div><div><b>${n(m=>m.status==="freigemeldet")}</b><small>freigemeldet – zu prüfen</small></div><div><b>${n(m=>OK.includes(m.status))}</b><small>erledigt / ok</small></div><div><b>${n(m=>m.zutritt&&!OK.includes(m.status))}</b><small>kein Zutritt</small></div><div><b>${n(ueberf)}</b><small>überfällig</small></div><div><b>${n(m=>m.termin&&!OK.includes(m.status))}</b><small>mit Termin</small></div></div>`; }
 function vPruef(){ const L=M.filter(m=>m.status==="freigemeldet");
@@ -208,6 +219,29 @@ function tabelle(){ const L=gefiltert(); $("#fn").textContent=`${L.length} Posit
   $("#tab").querySelectorAll("th[data-s]").forEach(th=>th.onclick=()=>{ SORT=[th.dataset.s,SORT[0]===th.dataset.s?-SORT[1]:1]; LS.set("sort",SORT); tabelle(); });
   $("#tab").querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>det(M.find(x=>x.projekt+"|"+x.ref===tr.dataset.k))); }
 
+
+/* ---------- Wohnungen: Reiter je Wohnung/Bereich wie in der Abnahme-App ---------- */
+function bereicheVon(nr){ const bs=Object.values(B).filter(b=>b.projekt===nr).sort((a,b)=>(a.sortierung||0)-(b.sortierung||0));
+  const ks=new Set(bs.map(b=>b.bereich)); M.filter(m=>m.projekt===nr&&!ks.has(m.bereich)).forEach(m=>{ ks.add(m.bereich); bs.push({projekt:nr,bereich:m.bereich,name:m.bereich_name||m.bereich,sortierung:99999}); });
+  return bs; }
+const pinK=m=>OK.includes(m.status)?"e":m.status==="freigemeldet"?"f":(m.zutritt?"z":"o");
+function vObj(){ if(!PRJ){ $("#main").innerHTML=kpis()+`<div class="card" style="margin-top:10px"><b>Objekt wählen</b><div class="row" style="margin-top:8px">${P.map(p=>{ const a=M.filter(m=>m.projekt===p.nr); const o=a.filter(m=>!OK.includes(m.status)&&m.status!=="freigemeldet").length, f=a.filter(m=>m.status==="freigemeldet").length; return `<button class="btn" data-p="${esc(p.nr)}" style="text-align:left;min-width:220px"><b>${esc(p.name)}</b><br><span class="mut">${esc(p.nr)} · ${o} offen · ${f} freigemeldet</span></button>`; }).join("")}</div></div>`;
+    $("#main").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ PRJ=b.dataset.p; LS.set("prj",PRJ); $("#prj").value=PRJ; F.be=""; laden(); }); return; }
+  const bs=bereicheVon(PRJ); if(!bs.length){ $("#main").innerHTML='<div class="card">Für dieses Objekt sind noch keine Wohnungen/Bereiche veröffentlicht.</div>'; return; }
+  if(!bs.find(b=>b.bereich===BER)) BER=bs[0].bereich; LS.set("ber",BER);
+  const cnt=k=>{ const a=M.filter(m=>m.projekt===PRJ&&m.bereich===k); return {o:a.filter(m=>!OK.includes(m.status)&&m.status!=="freigemeldet").length,f:a.filter(m=>m.status==="freigemeldet").length,n:a.length}; };
+  const b=bs.find(x=>x.bereich===BER); const all=M.filter(m=>m.projekt===PRJ&&m.bereich===BER); const nPos=all.filter(m=>m.art!=="cl").length, nCl=all.filter(m=>m.art==="cl").length;
+  if(ART==="pos"&&!nPos&&nCl) ART="cl"; if(ART==="cl"&&!nCl&&nPos) ART="pos"; LS.set("art",ART);
+  const L=all.filter(m=>(m.art==="cl")===(ART==="cl"));
+  $("#main").innerHTML=kpis()+`<div class="reiter">${bs.map(x=>{ const c=cnt(x.bereich); return `<button data-b="${esc(x.bereich)}" class="${x.bereich===BER?"on":""}">${esc(x.name||x.bereich)}${c.o?`<i class="o">${c.o}</i>`:""}${c.f?`<i class="f">${c.f}</i>`:""}${!c.o&&!c.f&&c.n?'<i>✓</i>':""}</button>`; }).join("")}</div>
+   <div class="row" style="justify-content:space-between"><div class="seg"><button data-a="pos" class="${ART==="pos"?"on":""}">Mängel / Abnahme (${nPos})</button><button data-a="cl" class="${ART==="cl"?"on":""}">Checkliste Gutachten Landwehr (${nCl})</button></div>
+   <div class="mut"><span class="tag">offen</span><span class="tag blu">freigemeldet</span><span class="tag grn">erledigt</span><span class="tag red">kein Zutritt</span></div></div>
+   <div class="objwrap"><div>${b&&b.plan?`<div class="plan" style="width:100%"><img data-p="${esc(b.plan)}" style="width:100%">${L.filter(m=>m.x!=null).map(m=>`<div class="pin ${pinK(m)}" data-k="${esc(m.projekt+"|"+m.ref)}" title="${esc(m.nr+" · "+(m.text||""))}" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div>`).join("")}</div>`:'<div class="card mut">Kein Grundriss hinterlegt.</div>'}</div>
+   <div><table><thead><tr><th>Nr.</th><th>Raum</th><th>Gewerk</th><th>Mangel</th><th>Status</th></tr></thead><tbody>${L.map(m=>`<tr class="r" data-k="${esc(m.projekt+"|"+m.ref)}"><td>${esc(m.nr)}</td><td>${esc(m.raum||"")}</td><td>${esc(m.gewerk||"")}</td><td>${esc(m.text||"")}${m.stand?`<div class="mut">Stand: ${esc(m.stand)}</div>`:""}${m.freimeldung?`<div class="mut">freigemeldet: ${esc(m.freimeldung)}</div>`:""}</td><td>${stTag(m)} ${exTag(m)}</td></tr>`).join("")||'<tr><td colspan="5" class="mut">Keine Einträge.</td></tr>'}</tbody></table></div></div>`;
+  $("#main").querySelectorAll(".reiter [data-b]").forEach(x=>x.onclick=()=>{ BER=x.dataset.b; render(); });
+  $("#main").querySelectorAll(".seg [data-a]").forEach(x=>x.onclick=()=>{ ART=x.dataset.a; render(); });
+  $("#main").querySelectorAll("[data-k]").forEach(x=>x.onclick=()=>det(M.find(m=>m.projekt+"|"+m.ref===x.dataset.k)));
+  $("#main").querySelectorAll("img[data-p]").forEach(async i=>{ const u=await bild(i.dataset.p); if(u) i.src=u; }); }
 /* ---------- Detail mit Verlauf und Aktionen ---------- */
 const TYP={frei:"Freimeldung",neu:"neuer Mangel",abnahme:"Abnahme",ablehnung:"Ablehnung",status:"Status (Surface)",kein_zutritt:"kein Zutritt",termin:"Termin",storno:"Storno"};
 const HER={handy:"Handy",buero:"Büro",surface:"Surface"};
