@@ -123,13 +123,15 @@ async function token(){ if(!SES) throw new Error("nicht angemeldet"); if(Date.no
 async function api(path,opt={}){ const t=await token(); const r=await fetch(URL0()+path,Object.assign({},opt,{headers:Object.assign({apikey:KEY(),Authorization:"Bearer "+t},opt.headers||{})}));
   if(!r.ok){ const tx=await r.text().catch(()=>""); let msg=tx; try{ msg=JSON.parse(tx).message||tx; }catch(e){} const e=new Error(msg.slice(0,300)); e.status=r.status; throw e; } return r; }
 const J=async p=>(await api(p)).json();
+const MSG_WEG="Abgemeldet: Mit deinem Zugang wurde sich auf einem anderen Gerät angemeldet (oder der Zugang ist gesperrt). Bitte neu anmelden.";
+async function nochDa(){ try{ const n=(await J(`/rest/v1/nutzer?select=email&email=eq.${encodeURIComponent(SES.email)}`))[0]; if(!n){ abmelden(MSG_WEG); return false; } return true; }catch(e){ return true; } }
 function abmelden(msg){ SES=null; ICH=null; LS.set("ses",null); LS.set("ich",null); start(msg); }
 
 /* ---------- Daten ---------- */
 let P=[], M=[], B={}, MEL={}, TAB=LS.get("tab","pruef"), PRJ=LS.get("prj","");
 const URLS={};
 async function bild(p){ if(!p) return null; if(URLS[p]) return URLS[p]; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+p)).blob(); return URLS[p]=URL.createObjectURL(b); }catch(e){ return null; } }
-async function laden(){ $("#main").innerHTML='<div class="card">Daten werden geladen …</div>';
+async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML='<div class="card">Daten werden geladen …</div>';
   P=await J("/rest/v1/projekte?select=*&order=sortierung.asc");
   const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};
   for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
@@ -224,7 +226,7 @@ async function senden(m,x,msg,neuDet,cid){ try{
     await api("/rest/v1/meldungen",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(Object.assign({client_id:"b-"+(cid||uid()),projekt:m.projekt,ref:m.ref,bereich:m.bereich,herkunft:"buero",aufgenommen:new Date().toISOString()},x))});
     const n=(await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&select=*`))[0]; if(n) Object.assign(m,n);
     toast(msg); if(neuDet) det(m); render(); }
-  catch(e){ toast("Nicht angenommen: "+e.message); } }
+  catch(e){ if(/nicht freigegeben|row-level security/i.test(e.message)||e.status===401||e.status===403){ if(!(await nochDa())) return; } toast("Nicht angenommen: "+e.message); } }
 function abnehmen(m,neuDet){ return senden(m,{typ:"abnahme",bemerkung:"abgenommen nach Foto"},"Abgenommen",neuDet); }
 function ablehnen(m,neuDet){ const g=prompt("Warum wird die Freimeldung abgelehnt? (Pflicht, geht als Hinweis an die Abnahme-App)"); if(!g||!g.trim()) return; return senden(m,{typ:"ablehnung",bemerkung:g.trim()},"Abgelehnt – wieder offen",neuDet); }
 
@@ -259,12 +261,13 @@ function start(msg){ $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAk
   const go=async()=>{ $("#lErr").textContent=""; try{ LS.set("mail",$("#lE").value.trim()); await login($("#lE").value.trim(),$("#lP").value); await pruefen(); }catch(e){ $("#lErr").textContent=e.message; } };
   $("#lOk").onclick=go; $("#lP").onkeydown=e=>{ if(e.key==="Enter") go(); }; }
 async function pruefen(){ const n=(await J(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`)).find(x=>x.aktiv!==false);
-  if(!n) return abmelden(`Zugang ${SES.email} ist nicht freigegeben.`);
+  if(!n) return abmelden(ICH?MSG_WEG:`Zugang ${SES.email} ist nicht freigegeben.`);
   if(!["admin","bauleitung"].includes(n.rolle)) return abmelden(`Die Büro-Ansicht ist für die Bauleitung (${n.kuerzel} ist „${n.rolle}“). Bitte die Handy-App nutzen.`);
   ICH=n; LS.set("ich",n); $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=false; $("#who").textContent=`${n.kuerzel} (${n.name})`; await laden(); }
 $("#nav").onclick=e=>{ const t=e.target.dataset.t; if(t){ TAB=t; render(); } };
 $("#prj").onchange=()=>{ PRJ=$("#prj").value; LS.set("prj",PRJ); F.be=""; laden(); };
-$("#bOut").onclick=()=>abmelden(""); $("#bAkt").onclick=()=>laden();
+$("#bOut").onclick=()=>abmelden("");
+setInterval(()=>{ if(SES&&ICH) nochDa(); },90000); $("#bAkt").onclick=()=>laden();
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#drawer").classList.remove("on"); $("#big").style.display="none"; } });
 (async()=>{ const l=new Image(); l.onload=()=>{}; if(SES){ try{ await pruefen(); }catch(e){ start(e.message); } } else start(); })();
 </script>

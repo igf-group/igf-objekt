@@ -141,6 +141,7 @@ async function login(email,pw){
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error_description||j.msg||j.message||("Anmeldung fehlgeschlagen ("+r.status+")"));
   SES={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000,email:j.user&&j.user.email||email}; LS.set("ses",SES); return (j.user&&j.user.user_metadata)||{}; }
 async function ladeNutzer(){ const r=await api(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`); const a=await r.json(); const n=a.find(x=>x.aktiv!==false); return n||null; }
+const MSG_WEG="Abgemeldet: Mit deinem Zugang wurde sich auf einem anderen Gerät angemeldet (oder der Zugang ist gesperrt). Nicht übertragene Meldungen bleiben auf diesem Handy und werden nach der Anmeldung gesendet.";
 function sperren(msg){ SES=null; PROFIL=null; LS.set("ses",null); LS.set("demoses",null); LS.set("profil",null); VIEW={s:"start"}; render(); setTimeout(()=>{ const e=$("#lErr"); if(e) e.textContent=msg; },50); }
 async function token(){
   if(!SES) throw new Error("nicht angemeldet");
@@ -162,7 +163,7 @@ let G = {};          // projekt -> [geschosse für die Übersicht]
 let VIEW = {s:"start"};
 async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; } }
 async function refresh(silent){
-  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){} }
+  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){} }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
   if(DEMO&&PACK){ const n=PACK.projekt.nr; B={[n]:PACK.bereiche}; G={[n]:PACK.geschosse}; if(!(M[n]||[]).length||LS.get("packv","")!==PACK.v){ M={[n]:JSON.parse(JSON.stringify(PACK.maengel))}; await cPut("m_"+n,M[n]); LS.set("packv",PACK.v); } LS.set("stand","Testdaten"); render(); return; }
   if(DEMO){ B=demoBer(); G=demoGes(); await cPut("b_99-001",B["99-001"]); if(!(M["99-001"]||[]).length||!("x" in M["99-001"][0])){ M=demoData(); await cPut("m_99-001",M["99-001"]); } LS.set("stand","Demo-Daten"); render(); return; }
@@ -225,7 +226,8 @@ async function sync(){
       const row=Object.assign({},e.m,{client_id:e.client_id,fotos:paths});
       let abgew=null;
       try{ await api("/rest/v1/meldungen?on_conflict=client_id",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(row)}); }
-      catch(err){ if(err.status===400&&/P0001/.test(err.body||"")){ try{ abgew=JSON.parse(err.body).message; }catch(_){ abgew="abgelehnt"; } } else throw err; }
+      catch(err){ if(err.status===401||err.status===403||/nicht freigegeben|row-level security/i.test(err.body||"")){ const n=await ladeNutzer().catch(()=>null); if(!n){ SYNCING=false; return sperren(MSG_WEG); } throw err; }
+        if(err.status===400&&/P0001/.test(err.body||"")){ try{ abgew=JSON.parse(err.body).message; }catch(_){ abgew="abgelehnt"; } } else throw err; }
       await qDel(e.client_id);
       const sent=LS.get("sent",[]); sent.unshift({t:STAMP(row.aufgenommen),w:row.melder_name,p:row.projekt,b:row.bereich,typ:row.typ,txt:(abgew?"NICHT ANGENOMMEN: "+abgew+" – ":"")+(row.text||row.bemerkung||""),ref:row.ref||""}); LS.set("sent",sent.slice(0,100));
       if(abgew) await ask("Meldung nicht angenommen: "+abgew,"OK");
@@ -235,6 +237,7 @@ async function sync(){
   finally{ SYNCING=false; await qInfo(); render(); if(AGAIN){ AGAIN=false; setTimeout(sync,200); } }
 }
 addEventListener("online",()=>{ netUI(); sync(); refresh(true); });
+setInterval(()=>{ if(!DEMO&&SES&&navigator.onLine) ladeNutzer().then(n=>{ if(!n) sperren(MSG_WEG); }).catch(()=>{}); },90000);
 addEventListener("offline",netUI);
 setInterval(()=>{ sync(); },30000);
 function netUI(){ const n=$("#net"); n.textContent=(navigator.onLine?"online":"offline")+(PROFIL?" · "+PROFIL.kuerzel:""); n.classList.toggle("off",!navigator.onLine); qInfo(); }
