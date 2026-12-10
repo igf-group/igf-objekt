@@ -124,6 +124,11 @@ async function api(path,opt={}){ const t=await token(); const r=await fetch(URL0
   if(!r.ok){ const tx=await r.text().catch(()=>""); let msg=tx; try{ msg=JSON.parse(tx).message||tx; }catch(e){} const e=new Error(msg.slice(0,300)); e.status=r.status; throw e; } return r; }
 const J=async p=>(await api(p)).json();
 const MSG_WEG="Abgemeldet: Mit deinem Zugang wurde sich auf einem anderen Gerät angemeldet (oder der Zugang ist gesperrt). Bitte neu anmelden.";
+function jwtSid(t){ try{ return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).session_id||null; }catch(e){ return null; } }
+async function sitzungUebernehmen(){ const sid=jwtSid(SES.at); const a=await J("/rest/v1/sitzungen?select=session_id,geraet,seit");
+  if(a[0]&&a[0].session_id!==sid&&!confirm(`Du bist bereits auf einem anderen Gerät angemeldet (${a[0].geraet||"unbekannt"}, seit ${STAMP(a[0].seit)}).\n\nDort abmelden und hier weiterarbeiten?`)){
+    try{ await fetch(URL0()+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY(),Authorization:"Bearer "+SES.at}}); }catch(e){} SES=null; LS.set("ses",null); throw new Error("Anmeldung abgebrochen – das andere Gerät bleibt angemeldet."); }
+  await api("/rest/v1/sitzungen?on_conflict=email",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({email:SES.email.toLowerCase(),session_id:sid,geraet:"Büro-Rechner",seit:new Date().toISOString()})}); }
 async function nochDa(){ try{ const n=(await J(`/rest/v1/nutzer?select=email&email=eq.${encodeURIComponent(SES.email)}`))[0]; if(!n){ abmelden(MSG_WEG); return false; } return true; }catch(e){ return true; } }
 function abmelden(msg){ SES=null; ICH=null; LS.set("ses",null); LS.set("ich",null); start(msg); }
 
@@ -258,7 +263,7 @@ async function drucken(g,firma,bis){ const L=liste(g); if(!L.length) return toas
 /* ---------- Start ---------- */
 function start(msg){ $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=true; $("#who").textContent="";
   $("#main").innerHTML=`<div class="card login"><b>Anmelden</b><p class="mut">Büro-Ansicht für Bauleitung und Mängelmanagement. Zugang wie in der Handy-App.</p><label>E-Mail</label><input id="lE" type="email" value="${esc(LS.get("mail",""))}"><label>Passwort</label><input id="lP" type="password"><div style="height:10px"></div><button class="btn pri" id="lOk" style="width:100%">Anmelden</button><div class="err" id="lErr">${esc(msg||"")}</div></div>`;
-  const go=async()=>{ $("#lErr").textContent=""; try{ LS.set("mail",$("#lE").value.trim()); await login($("#lE").value.trim(),$("#lP").value); await pruefen(); }catch(e){ $("#lErr").textContent=e.message; } };
+  const go=async()=>{ $("#lErr").textContent=""; try{ LS.set("mail",$("#lE").value.trim()); await login($("#lE").value.trim(),$("#lP").value); await sitzungUebernehmen(); await pruefen(); }catch(e){ $("#lErr").textContent=e.message; } };
   $("#lOk").onclick=go; $("#lP").onkeydown=e=>{ if(e.key==="Enter") go(); }; }
 async function pruefen(){ const n=(await J(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`)).find(x=>x.aktiv!==false);
   if(!n) return abmelden(ICH?MSG_WEG:`Zugang ${SES.email} ist nicht freigegeben.`);
@@ -266,7 +271,7 @@ async function pruefen(){ const n=(await J(`/rest/v1/nutzer?select=email,name,ku
   ICH=n; LS.set("ich",n); $("#nav").hidden=$("#prj").hidden=$("#bOut").hidden=$("#bAkt").hidden=false; $("#who").textContent=`${n.kuerzel} (${n.name})`; await laden(); }
 $("#nav").onclick=e=>{ const t=e.target.dataset.t; if(t){ TAB=t; render(); } };
 $("#prj").onchange=()=>{ PRJ=$("#prj").value; LS.set("prj",PRJ); F.be=""; laden(); };
-$("#bOut").onclick=()=>abmelden("");
+$("#bOut").onclick=async()=>{ try{ await api(`/rest/v1/sitzungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}`,{method:"DELETE",headers:{Prefer:"return=minimal"}}); }catch(e){} abmelden(""); };
 setInterval(()=>{ if(SES&&ICH) nochDa(); },90000); $("#bAkt").onclick=()=>laden();
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#drawer").classList.remove("on"); $("#big").style.display="none"; } });
 (async()=>{ const l=new Image(); l.onload=()=>{}; if(SES){ try{ await pruefen(); }catch(e){ start(e.message); } } else start(); })();

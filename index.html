@@ -142,6 +142,12 @@ async function login(email,pw){
   SES={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000,email:j.user&&j.user.email||email}; LS.set("ses",SES); return (j.user&&j.user.user_metadata)||{}; }
 async function ladeNutzer(){ const r=await api(`/rest/v1/nutzer?select=email,name,kuerzel,rolle,aktiv&email=eq.${encodeURIComponent(SES.email)}`); const a=await r.json(); const n=a.find(x=>x.aktiv!==false); return n||null; }
 const MSG_WEG="Abgemeldet: Mit deinem Zugang wurde sich auf einem anderen Gerät angemeldet (oder der Zugang ist gesperrt). Nicht übertragene Meldungen bleiben auf diesem Handy und werden nach der Anmeldung gesendet.";
+function jwtSid(t){ try{ return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).session_id||null; }catch(e){ return null; } }
+async function sitzungUebernehmen(geraet){ const sid=jwtSid(SES.at); const a=await (await api("/rest/v1/sitzungen?select=session_id,geraet,seit")).json();
+  if(a[0]&&a[0].session_id!==sid){ const ok=await ask(`Du bist bereits auf einem anderen Gerät angemeldet (${a[0].geraet||"unbekannt"}, seit ${STAMP(a[0].seit)}). Dort abmelden und hier weiterarbeiten?`,"Ja, hier weiterarbeiten");
+    if(!ok){ try{ await fetch(cfgUrl()+"/auth/v1/logout",{method:"POST",headers:{apikey:cfgKey(),Authorization:"Bearer "+SES.at}}); }catch(e){} SES=null; LS.set("ses",null); throw new Error("Anmeldung abgebrochen – das andere Gerät bleibt angemeldet."); } }
+  await api("/rest/v1/sitzungen?on_conflict=email",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({email:SES.email.toLowerCase(),session_id:sid,geraet,seit:new Date().toISOString()})}); }
+async function sitzungFreigeben(){ try{ if(SES&&SES.at&&!DEMO) await api(`/rest/v1/sitzungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}`,{method:"DELETE",headers:{Prefer:"return=minimal"}}); }catch(e){} }
 function sperren(msg){ SES=null; PROFIL=null; LS.set("ses",null); LS.set("demoses",null); LS.set("profil",null); VIEW={s:"start"}; render(); setTimeout(()=>{ const e=$("#lErr"); if(e) e.textContent=msg; },50); }
 async function token(){
   if(!SES) throw new Error("nicht angemeldet");
@@ -311,7 +317,7 @@ function vLogin(el){ $("#ttl").textContent="Anmelden";
         if(!u||u.pw!==$("#lP").value){ $("#lErr").textContent="E-Mail oder Passwort falsch."; return; }
         if(!u.aktiv){ $("#lErr").textContent="Anmeldung ok, aber dieser Zugang ist nicht freigegeben. Bitte bei Frank melden."; return; }
         PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; SES={email:u.email,at:"demo",exp:9e15}; LS.set("demoses",SES); }
-      else { await login(e,$("#lP").value); const nu=await ladeNutzer();
+      else { await login(e,$("#lP").value); await sitzungUebernehmen("Handy"); const nu=await ladeNutzer();
         if(!nu){ SES=null; LS.set("ses",null); $("#lErr").textContent="Anmeldung ok, aber dieser Zugang ist nicht freigegeben. Bitte bei Frank melden."; return; }
         PROFIL={name:nu.name,kuerzel:nu.kuerzel,rolle:nu.rolle}; }
       LS.set("profil",PROFIL); netUI(); VIEW={s:"start"}; await refresh(true); render(); sync(); }catch(x){ $("#lErr").textContent=/Invalid login/i.test(x.message)?"E-Mail oder Passwort falsch.":x.message; } }; }
@@ -432,7 +438,7 @@ async function vLog(el){ $("#ttl").textContent="Gesendete Meldungen"; const a=aw
 $("#bMenu").onclick=()=>menu();
 function menuDo(ch){
   if(ch==="7"){ go({s:"nutzer"}); return; }
-  if(ch==="1"){ refresh(); sync(); } else if(ch==="2") go({s:"log"}); else if(ch==="3"){ ask(`Abmelden (${WER()})? Wartende Meldungen bleiben erhalten und werden später übertragen.`,"Abmelden").then(y=>{ if(y){ SES=null; PROFIL=null; LS.set("ses",null); LS.set("demoses",null); LS.set("profil",null); VIEW={s:"start"}; render(); } }); } else if(ch==="4") go({s:"setup"});
+  if(ch==="1"){ refresh(); sync(); } else if(ch==="2") go({s:"log"}); else if(ch==="3"){ ask(`Abmelden (${WER()})? Wartende Meldungen bleiben erhalten und werden später übertragen.`,"Abmelden").then(async y=>{ if(y){ await sitzungFreigeben(); SES=null; PROFIL=null; LS.set("ses",null); LS.set("demoses",null); LS.set("profil",null); VIEW={s:"start"}; render(); } }); } else if(ch==="4") go({s:"setup"});
   else if(ch==="5"&&DEMO){ ask("Testdaten zurücksetzen?","Zurücksetzen").then(async y=>{ if(y){ LS.set("sent",[]); LS.set("packv",""); for(const p of C.projekte){ M[p.nr]=[]; await cPut("m_"+p.nr,[]); } await refresh(true); toast("Demo zurückgesetzt"); go({s:"start"}); } }); }
   else if(ch==="5"&&!DEMO){ location.href=location.pathname+"?demo=1"; }
   else if(ch==="6"&&DEMO){ location.href=location.pathname+"?demo=0"; } };
