@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.9 (14.12.2026)";
+const VER = "1.8.0 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -202,11 +202,18 @@ function bigImg(u){ const o=document.createElement("div"); o.style.cssText="posi
 /* ---------- Fotos ---------- */
 function shrinkBlob(file,max=1600,q=0.72){ return new Promise((res,rej)=>{ const u=URL.createObjectURL(file); const im=new Image(); im.onload=()=>{ const s=Math.min(1,max/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>b?res(b):rej(new Error("Foto konnte nicht verarbeitet werden")),"image/jpeg",q); }; im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Foto nicht lesbar"))}; im.src=u; }); }
 let PH=[]; // aktuelle Fotos im Formular (Blobs)
+/* Entwurf je Formular: Fotos + Text bleiben auf dem Handy, auch wenn die Seite beim Fotografieren neu lädt oder man zwischendurch woanders hin tippt */
+let PHK=null, DTIM=null;
+const DKEY=k=>"entw|"+k;
+async function entwurfLaden(k){ if(PHK===k) return null; PHK=k; PH=[]; let d=null; try{ d=await cGet(DKEY(k)); }catch(e){} if(d&&d.fotos) PH=d.fotos.map(f=>new Blob([f.buf],{type:f.type||"image/jpeg"})); return d; }
+function entwurfMerken(){ if(!PHK) return; clearTimeout(DTIM); const k=PHK, bem=($("#fBem")&&$("#fBem").value)||"";
+  DTIM=setTimeout(async()=>{ try{ if(!PH.length&&!bem.trim()){ await cPut(DKEY(k),null); return; } const fotos=[]; for(const b of PH) fotos.push({buf:await b.arrayBuffer(),type:b.type}); await cPut(DKEY(k),{bem,fotos,t:Date.now()}); }catch(e){ console.warn("Entwurf",e); } },300); }
+async function entwurfWeg(k){ clearTimeout(DTIM); try{ await cPut(DKEY(k),null); }catch(e){} if(PHK===k){ PH=[]; } }
 function pickPhoto(cam){ const f=cam?$("#fCam"):$("#fGal"); f.value=""; f.click(); }
-async function onFiles(files){ for(const f of files){ try{ PH.push(await shrinkBlob(f)); }catch(e){ toast(e.message); } } drawThumbs(); }
+async function onFiles(files){ for(const f of files){ try{ PH.push(await shrinkBlob(f)); }catch(e){ toast(e.message); } } drawThumbs(); entwurfMerken(); }
 $("#fCam").addEventListener("change",e=>{ const f=[...e.target.files]; e.target.value=""; onFiles(f); });
 $("#fGal").addEventListener("change",e=>{ const f=[...e.target.files]; e.target.value=""; onFiles(f); });
-function drawThumbs(){ const t=$("#thumbs"); if(!t) return; t.innerHTML=""; PH.forEach((b,i)=>{ const d=document.createElement("div"); const u=URL.createObjectURL(b); d.innerHTML=`<img src="${u}"><button aria-label="Foto entfernen">×</button>`; d.querySelector("button").onclick=()=>{ PH.splice(i,1); drawThumbs(); }; t.appendChild(d); }); }
+function drawThumbs(){ const t=$("#thumbs"); if(!t) return; t.innerHTML=""; PH.forEach((b,i)=>{ const d=document.createElement("div"); const u=URL.createObjectURL(b); d.innerHTML=`<img src="${u}"><button aria-label="Foto entfernen">×</button>`; d.querySelector("button").onclick=()=>{ PH.splice(i,1); drawThumbs(); entwurfMerken(); }; t.appendChild(d); }); }
 
 /* ---------- Warteschlange / Upload ---------- */
 let SYNCING=false, AGAIN=false;
@@ -413,7 +420,8 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
    ${!offen(m)?'<div class="card"><b>Abgenommen</b><p class="hint">Diese Position ist abgenommen. Eine Freimeldung ist nicht mehr möglich.</p></div>':`<div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
    ${photoBlock()}
    <label>Was wurde gemacht? (optional) ${micBtn("fBem")}</label><textarea id="fBem" placeholder="z. B. Fenster eingestellt, Silikon erneuert"></textarea>
-   <div style="height:10px"></div><button class="btn ok" id="bFrei">✓ Als erledigt freimelden</button>
+   <p class="hint" id="entwHinw">Fotos und Text werden erst mit „Als erledigt freimelden“ gesendet. Bis dahin bleiben sie hier als Entwurf gespeichert.</p>
+   <div style="height:6px"></div><button class="btn ok" id="bFrei">✓ Als erledigt freimelden</button>
    <p class="hint">Die Freimeldung wird im Büro geprüft und in der Abnahme-App übernommen.</p></div>
    <div class="card"><b>Kein Zutritt?</b><p class="hint">Wenn du den Mangel nicht beheben konntest, weil niemand da war oder nicht geöffnet hat – kurz festhalten, dann sieht das Büro den Versuch.</p>
    <div class="row" style="display:flex;flex-wrap:wrap;gap:6px">${["nicht angetroffen","Tür nicht geöffnet","Schlüssel fehlt"].map(t=>`<button class="btn" data-zt="${t}" style="flex:1 1 30%;padding:8px 6px;font-size:15px">${t}</button>`).join("")}</div>
@@ -425,14 +433,17 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
   if(!DEMO&&navigator.onLine&&m.status==="freigemeldet"&&!(m.daten&&m.daten.fm)) (async()=>{ try{ const L=await (await api(`/rest/v1/meldungen?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&typ=eq.frei&wirkung=eq.gueltig&select=fotos,melder_name,aufgenommen,herkunft&order=aufgenommen.asc`)).json();
     const box=$("#fmFotos"); if(!box) return; for(const x of L){ if(!(x.fotos||[]).length) continue; const h=document.createElement("div"); h.innerHTML=`<label>Nachher-Fotos aus Freimeldung · ${esc(x.melder_name||"")} · ${STAMP(x.aufgenommen)}</label><div class="thumbs"></div>`; box.appendChild(h);
       for(const p of x.fotos){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:'<div class="hint">Foto nicht geladen</div>'; if(u) d.querySelector("img").onclick=()=>bigImg(u); h.querySelector(".thumbs").appendChild(d); } } }catch(e){} })();
-  const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); toast("„Kein Zutritt“ gemeldet"); history.back(); };
+  const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } const keep=PH; PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); PH=keep; toast("„Kein Zutritt“ gemeldet"); history.back(); };
   if(!offen(m)) return;
   el.querySelectorAll("[data-zt]").forEach(b=>b.onclick=()=>zt(b.dataset.zt)); $("#bZt").onclick=()=>zt($("#fZt").value);
+  { const k="frei|"+m.projekt+"|"+m.ref, fb=$("#fBem"); entwurfLaden(k).then(d=>{ if(d&&d.bem&&fb&&!fb.value) fb.value=d.bem; if(d&&(d.bem||(d.fotos||[]).length)) $("#entwHinw").innerHTML="<b>Entwurf wiederhergestellt</b> – noch nicht freigemeldet. Zum Senden „Als erledigt freimelden“ tippen."; drawThumbs(); });
+    if(fb) fb.addEventListener("input",entwurfMerken); }
   $("#bFrei").onclick=async()=>{ if(!PH.length&&!(await ask("Ohne Foto freimelden? Ein Foto ist der Nachweis.","Ohne Foto freimelden"))) return;
-    await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"frei",raum:m.raum||"",gewerk:m.gewerk||"",text:m.text||"",bemerkung:$("#fBem").value.trim()});
+    const k="frei|"+m.projekt+"|"+m.ref;
+    await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"frei",raum:m.raum||"",gewerk:m.gewerk||"",text:m.text||"",bemerkung:$("#fBem").value.trim()}); await entwurfWeg(k);
     toast(navigator.onLine?"Freimeldung wird übertragen":"Gespeichert – wird übertragen, sobald Netz da ist"); history.back(); }; }
 let NEU={x:null,y:null,rn:null};
-function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+p.name; const bs=bereiche(v.p); NEU={x:null,y:null,rn:null};
+function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+p.name; const bs=bereiche(v.p); NEU={x:null,y:null,rn:null}; if(PHK!=="neu|"+v.p){ PHK="neu|"+v.p; PH=[]; }
   el.innerHTML=`<div class="card"><p class="hint">Nur offensichtliche, neu entstandene Mängel melden. Das Büro prüft und übernimmt sie in die Abnahme-App.</p>
    <label>Wohnung / Bereich</label><select id="nB">${bs.map(b=>`<option value="${esc(b.k)}" ${b.k===v.b?"selected":""}>${esc(b.name)}</option>`).join("")}<option value="?" ${!v.b?"selected":""}>anderer Bereich (im Text angeben)</option></select>
    <div id="nPlan"></div>
