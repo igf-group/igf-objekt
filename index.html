@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.1 (14.12.2026)";
+const VER = "1.8.2 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -168,7 +168,7 @@ let M = {};          // projekt -> [maengel]
 let B = {};          // projekt -> [bereiche mit Grundriss]
 let G = {};          // projekt -> [geschosse für die Übersicht]
 let VIEW = {s:"start"};
-async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; MI[p.nr]=(await cGet("mi_"+p.nr))||[]; } }
+async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; MI[p.nr]=(await cGet("mi_"+p.nr))||[]; } STORN=new Set((await cGet("storn"))||[]); }
 async function refresh(silent){
   if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){ if(!SES) return sperren("Sitzung abgelaufen – bitte neu anmelden."); } }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
@@ -181,6 +181,7 @@ async function refresh(silent){
       try{ const rb=await api(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); B[p.nr]=await rb.json(); await cPut("b_"+p.nr,B[p.nr]); }catch(e){}
       try{ const rg=await api(`/rest/v1/geschosse?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=nr.asc`); G[p.nr]=await rg.json(); await cPut("g_"+p.nr,G[p.nr]); }catch(e){}
       try{ const rm=await api(`/rest/v1/mieter?projekt=eq.${encodeURIComponent(p.nr)}&select=bereich,namen,telefon,leerstand`); MI[p.nr]=await rm.json(); await cPut("mi_"+p.nr,MI[p.nr]); }catch(e){} }
+    try{ const rs=await api("/rest/v1/meldungen?typ=eq.frei&wirkung=eq.storniert&select=fotos"); const sl=(await rs.json()).flatMap(x=>x.fotos||[]); STORN=new Set(sl); await cPut("storn",sl); }catch(e){}
     LS.set("stand",new Date().toLocaleString("de-DE")); if(!silent) toast("Mängelliste aktualisiert"); silent?renderBg():render(); prefetch();
   }catch(e){ if(!silent) toast("Aktualisieren fehlgeschlagen: "+e.message); }
 }
@@ -278,7 +279,9 @@ function bereiche(nr){ const map=new Map(); (B[nr]||[]).forEach(b=>map.set(b.ber
   return [...map.values()].sort((a,b)=>a.sort-b.sort); }
 const BER=(nr,k)=>(B[nr]||[]).find(b=>b.bereich===k)||null;
 /* Fotos einer Position gruppieren: Checkliste = Bilder aus dem Gutachten + eigene Fotos IGF (nicht "vorher") */
-function fotoGr(m){ const f=m.fotos||[]; if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:"));
+/* Fotos aus zurückgenommenen (stornierten) Freimeldungen nicht mehr anzeigen – sie bleiben im Verlauf/Speicher, gelten aber nicht */
+let STORN=new Set();
+function fotoGr(m){ const f=(m.fotos||[]).filter(p=>!STORN.has(p)); if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:")&&!STORN.has(p));
     return [f.length?{t:"Vorher-Fotos",a:f}:null,n.length?{t:"Nachher-Fotos"+(d.erlDat?" · erledigt am "+d.erlDat:""),a:n}:null].filter(Boolean); }
   const igf=new Set(((m.daten&&m.daten.photos)||[]).map(p=>String(p).replace(/^sb:/,""))); const g=f.filter(p=>!igf.has(p)), e=f.filter(p=>igf.has(p));
   return [g.length?{t:"Bilder aus dem Gutachten",a:g}:null,e.length?{t:"Fotos IGF",a:e}:null].filter(Boolean); }

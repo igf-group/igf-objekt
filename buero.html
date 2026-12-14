@@ -118,7 +118,9 @@ const Q=new URLSearchParams(location.search); if(Q.get("url")){ LS.set("url",Q.g
 const URL0=()=>LS.get("url",null)||C.SUPABASE_URL, KEY=()=>LS.get("key",null)||C.SUPABASE_KEY;
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 /* Fotos einer Position gruppieren: Checkliste = Bilder aus dem Gutachten + eigene Fotos IGF (nicht "vorher") */
-function fotoGr(m){ const f=m.fotos||[]; if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:"));
+/* Fotos aus zurückgenommenen (stornierten) Freimeldungen nicht mehr anzeigen – sie bleiben im Verlauf/Speicher, gelten aber nicht */
+let STORN=new Set();
+function fotoGr(m){ const f=(m.fotos||[]).filter(p=>!STORN.has(p)); if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:")&&!STORN.has(p));
     return [f.length?{t:"Vorher-Fotos",a:f}:null,n.length?{t:"Nachher-Fotos"+(d.erlDat?" · erledigt am "+d.erlDat:""),a:n}:null].filter(Boolean); }
   const igf=new Set(((m.daten&&m.daten.photos)||[]).map(p=>String(p).replace(/^sb:/,""))); const g=f.filter(p=>!igf.has(p)), e=f.filter(p=>igf.has(p));
   return [g.length?{t:"Bilder aus dem Gutachten",a:g}:null,e.length?{t:"Fotos IGF",a:e}:null].filter(Boolean); }
@@ -170,6 +172,7 @@ async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML=
   const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};
   for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
     (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan,sortierung`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
+  try{ STORN=new Set((await J("/rest/v1/meldungen?typ=eq.frei&wirkung=eq.storniert&select=fotos")).flatMap(x=>x.fotos||[])); }catch(e){}
   const fm=M.filter(m=>m.status==="freigemeldet"); MEL={};
   for(let i=0;i<fm.length;i+=40){ const part=fm.slice(i,i+40); const refs=part.map(m=>'"'+m.ref+'"').join(",");
     const L=await J(`/rest/v1/meldungen?ref=in.(${encodeURIComponent(refs)})&typ=eq.frei&select=*&order=erstellt.asc`); L.forEach(x=>{ (MEL[x.projekt+"|"+x.ref]=MEL[x.projekt+"|"+x.ref]||[]).push(x); }); }
