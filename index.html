@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.6 (14.12.2026)";
+const VER = "1.7.7 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -172,8 +172,8 @@ async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&p
 async function refresh(silent){
   if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){ if(!SES) return sperren("Sitzung abgelaufen – bitte neu anmelden."); } }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
-  if(DEMO&&PACK){ const n=PACK.projekt.nr; B={[n]:PACK.bereiche}; G={[n]:PACK.geschosse}; if(!(M[n]||[]).length||LS.get("packv","")!==PACK.v){ M={[n]:JSON.parse(JSON.stringify(PACK.maengel))}; await cPut("m_"+n,M[n]); LS.set("packv",PACK.v); } LS.set("stand","Testdaten"); render(); return; }
-  if(DEMO){ B=demoBer(); G=demoGes(); await cPut("b_99-001",B["99-001"]); if(!(M["99-001"]||[]).length||!("x" in M["99-001"][0])){ M=demoData(); await cPut("m_99-001",M["99-001"]); } LS.set("stand","Demo-Daten"); render(); return; }
+  if(DEMO&&PACK){ const n=PACK.projekt.nr; B={[n]:PACK.bereiche}; G={[n]:PACK.geschosse}; if(!(M[n]||[]).length||LS.get("packv","")!==PACK.v){ M={[n]:JSON.parse(JSON.stringify(PACK.maengel))}; await cPut("m_"+n,M[n]); LS.set("packv",PACK.v); } LS.set("stand","Testdaten"); silent?renderBg():render(); return; }
+  if(DEMO){ B=demoBer(); G=demoGes(); await cPut("b_99-001",B["99-001"]); if(!(M["99-001"]||[]).length||!("x" in M["99-001"][0])){ M=demoData(); await cPut("m_99-001",M["99-001"]); } LS.set("stand","Demo-Daten"); silent?renderBg():render(); return; }
   if(!navigator.onLine||!SES) return;
   try{
     try{ const rp=await api("/rest/v1/projekte?select=nr,name,ort,sortierung&aktiv=eq.true&order=sortierung.asc,nr.asc"); const pl=await rp.json(); if(pl.length){ C.projekte=pl; await cPut("projekte",pl); } }catch(e){}
@@ -181,7 +181,7 @@ async function refresh(silent){
       try{ const rb=await api(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); B[p.nr]=await rb.json(); await cPut("b_"+p.nr,B[p.nr]); }catch(e){}
       try{ const rg=await api(`/rest/v1/geschosse?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=nr.asc`); G[p.nr]=await rg.json(); await cPut("g_"+p.nr,G[p.nr]); }catch(e){}
       try{ const rm=await api(`/rest/v1/mieter?projekt=eq.${encodeURIComponent(p.nr)}&select=bereich,namen,telefon,leerstand`); MI[p.nr]=await rm.json(); await cPut("mi_"+p.nr,MI[p.nr]); }catch(e){} }
-    LS.set("stand",new Date().toLocaleString("de-DE")); if(!silent) toast("Mängelliste aktualisiert"); render(); prefetch();
+    LS.set("stand",new Date().toLocaleString("de-DE")); if(!silent) toast("Mängelliste aktualisiert"); silent?renderBg():render(); prefetch();
   }catch(e){ if(!silent) toast("Aktualisieren fehlgeschlagen: "+e.message); }
 }
 
@@ -216,7 +216,7 @@ async function sync(){
       else L.push({x:m.x,y:m.y,projekt:m.projekt,ref:"n"+e.client_id.slice(0,8),art:"pos",bereich:m.bereich==="?"?"AUS":m.bereich,bereich_name:(L.find(y=>y.bereich===m.bereich)||{}).bereich_name||"Außenanlagen",nr:"neu",raum:m.raum,gewerk:m.gewerk,text:m.text,status:"offen",sortierung:99999,fotos:[]});
       await cPut("m_"+m.projekt,L); await qDel(e.client_id);
       const sent=LS.get("sent",[]); sent.unshift({t:STAMP(m.aufgenommen),w:m.melder_name,p:m.projekt,b:m.bereich,typ:m.typ,txt:m.text||m.bemerkung||"",ref:m.ref||""}); LS.set("sent",sent.slice(0,100)); }
-    if(a.length){ await new Promise(r=>setTimeout(r,600)); toast("Demo: Meldung „übertragen“ (bleibt auf dem Handy)"); } await qInfo(); render(); return; }
+    if(a.length){ await new Promise(r=>setTimeout(r,600)); toast("Demo: Meldung „übertragen“ (bleibt auf dem Handy)"); } await qInfo(); renderBg(); return; }
   if(SYNCING){ AGAIN=true; return; } if(!navigator.onLine||!SES) return; SYNCING=true; AGAIN=false;
   try{
     const a=await qAll();
@@ -242,7 +242,7 @@ async function sync(){
     }
     if(a.length){ toast("Meldungen übertragen"); await refresh(true); }
   }catch(e){ console.warn(e); $("#q").textContent+=" – Fehler: "+e.message; }
-  finally{ SYNCING=false; await qInfo(); render(); if(AGAIN){ AGAIN=false; setTimeout(sync,200); } }
+  finally{ SYNCING=false; await qInfo(); renderBg(); if(AGAIN){ AGAIN=false; setTimeout(sync,200); } }
 }
 addEventListener("online",()=>{ netUI(); sync(); refresh(true); });
 setInterval(()=>{ if(!DEMO&&SES&&navigator.onLine) ladeNutzer().then(n=>{ if(!n) sperren(MSG_WEG); }).catch(()=>{}); },90000);
@@ -297,6 +297,11 @@ addEventListener("popstate",e=>{ VIEW=e.state||{s:"start"}; render(); });
 $("#bBack").onclick=()=>history.back();
 
 /* ---------- Ansichten ---------- */
+/* Hintergrund-Abgleich (alle 30 s) darf keine angefangene Eingabe löschen */
+function formBusy(){ if(REC) return true; if(VIEW.s==="neu"||VIEW.s==="login"||VIEW.s==="setup"||VIEW.s==="nutzer") return true;
+  const f=[...document.querySelectorAll("#main textarea, #main input:not([type=file])")];
+  return PH.length>0 || f.some(e=>e===document.activeElement||e.value.trim()); }
+function renderBg(){ if(SES&&PROFIL&&formBusy()){ pendRefs(); return; } return render(); }
 async function render(){
   await pendRefs();
   const el=$("#main"); const v=VIEW; $("#bBack").hidden=(v.s==="start"||v.s==="login");
