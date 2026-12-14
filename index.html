@@ -41,7 +41,7 @@ textarea{min-height:90px}
 .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .thumbs div{position:relative}
 .thumbs img{width:88px;height:88px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
-.thumbs button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:13px;border:0;background:var(--red);color:#fff;font-size:16px}
+.thumbs button{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:16px;border:0;background:var(--red);color:#fff;font-size:16px}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .seg button{flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px}
 .seg button.on{background:var(--dark);color:#fff;border-color:var(--dark)}
@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.0 (14.12.2026)";
+const VER = "1.8.1 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -245,7 +245,8 @@ async function sync(){
       let abgew=null;
       try{ await api("/rest/v1/meldungen?on_conflict=client_id",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(row)}); }
       catch(err){ if(err.status===401||err.status===403||/nicht freigegeben|row-level security/i.test(err.body||"")){ const n=await ladeNutzer().catch(()=>null); if(!n){ SYNCING=false; return sperren(MSG_WEG); } throw err; }
-        if(err.status===400&&/P0001/.test(err.body||"")){ try{ abgew=JSON.parse(err.body).message; }catch(_){ abgew="abgelehnt"; } } else throw err; }
+        if(err.status===409&&/duplicate|unique/i.test(err.body||"")){ /* schon angekommen */ }
+        else if(err.status===400&&/P0001/.test(err.body||"")){ try{ abgew=JSON.parse(err.body).message; }catch(_){ abgew="abgelehnt"; } } else throw err; }
       await qDel(e.client_id);
       const sent=LS.get("sent",[]); sent.unshift({t:STAMP(row.aufgenommen),w:row.melder_name,p:row.projekt,b:row.bereich,typ:row.typ,txt:(abgew?"NICHT ANGENOMMEN: "+abgew+" – ":"")+(row.text||row.bemerkung||""),ref:row.ref||""}); LS.set("sent",sent.slice(0,100));
       if(abgew) await ask("Meldung nicht angenommen: "+abgew,"OK");
@@ -430,9 +431,13 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
   if(!OHNE(m)) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
   fotoGr(m).forEach(async(g,i)=>{ const v=el.querySelector(`[data-vg="${i}"]`); if(!v) return; for(const p of g.a){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u); v.appendChild(d); } });
   /* Freimeldung noch nicht in der Abnahme-App übernommen: Fotos direkt aus der Meldung zeigen (nur mit Netz) */
-  if(!DEMO&&navigator.onLine&&m.status==="freigemeldet"&&!(m.daten&&m.daten.fm)) (async()=>{ try{ const L=await (await api(`/rest/v1/meldungen?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&typ=eq.frei&wirkung=eq.gueltig&select=fotos,melder_name,aufgenommen,herkunft&order=aufgenommen.asc`)).json();
-    const box=$("#fmFotos"); if(!box) return; for(const x of L){ if(!(x.fotos||[]).length) continue; const h=document.createElement("div"); h.innerHTML=`<label>Nachher-Fotos aus Freimeldung · ${esc(x.melder_name||"")} · ${STAMP(x.aufgenommen)}</label><div class="thumbs"></div>`; box.appendChild(h);
-      for(const p of x.fotos){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:'<div class="hint">Foto nicht geladen</div>'; if(u) d.querySelector("img").onclick=()=>bigImg(u); h.querySelector(".thumbs").appendChild(d); } } }catch(e){} })();
+  if(!DEMO&&navigator.onLine&&m.status==="freigemeldet") (async()=>{ try{ const L=await (await api(`/rest/v1/meldungen?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&typ=eq.frei&wirkung=eq.gueltig&select=id,fotos,melder,melder_name,aufgenommen,herkunft,bemerkung&order=aufgenommen.asc`)).json();
+    const box=$("#fmFotos"); if(!box) return; const zeigen=!(m.daten&&m.daten.fm); const ich=((SES&&SES.email)||"").toLowerCase(), bl=PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle);
+    for(const x of L){ const eigen=(x.melder||"").toLowerCase()===ich; if(!zeigen&&!eigen&&!bl) continue;
+      const h=document.createElement("div"); h.innerHTML=`<label>Freimeldung · ${esc(x.melder_name||"")} · ${STAMP(x.aufgenommen)}</label>${x.bemerkung?`<div class="hint">„${esc(x.bemerkung)}“</div>`:""}<div class="thumbs"></div>${eigen||bl?'<button class="btn sec" data-storno style="margin-top:4px">Diese Freimeldung zurücknehmen (z. B. falsches Foto)</button>':""}`; box.appendChild(h);
+      const sb=h.querySelector("[data-storno]"); if(sb) sb.onclick=async()=>{ const g=await frage("Freimeldung zurücknehmen – warum? (Pflicht, steht im Verlauf)","z. B. falsches Foto, falsche Position"); if(!g) return;
+        const keep=PH; PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"storno",bezug:x.id,bemerkung:g}); PH=keep; toast("Freimeldung wird zurückgenommen – danach neu freimelden"); history.back(); };
+      if(zeigen) for(const p of (x.fotos||[])){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:'<div class="hint">Foto nicht geladen</div>'; if(u) d.querySelector("img").onclick=()=>bigImg(u); h.querySelector(".thumbs").appendChild(d); } } }catch(e){} })();
   const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } const keep=PH; PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); PH=keep; toast("„Kein Zutritt“ gemeldet"); history.back(); };
   if(!offen(m)) return;
   el.querySelectorAll("[data-zt]").forEach(b=>b.onclick=()=>zt(b.dataset.zt)); $("#bZt").onclick=()=>zt($("#fZt").value);
@@ -470,9 +475,10 @@ function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+
     await enqueue({projekt:v.p,ref:null,bereich:b,typ:"neu",raum:r&&lab(ber,r)===rv?r.name:rv,raum_nr:r&&lab(ber,r)===rv?r.n:null,x:NEU.x,y:NEU.y,gewerk:$("#nG").value,text:t,bemerkung:b==="?"?"Bereich nicht zugeordnet":bn});
     toast(navigator.onLine?"Mangel wird übertragen":"Gespeichert – wird übertragen, sobald Netz da ist"); history.back(); }; }
 async function vLog(el){ $("#ttl").textContent="Gesendete Meldungen"; const a=await qAll(); const s=LS.get("sent",[]);
-  el.innerHTML=(a.length?`<div class="card"><b>Warten auf Übertragung (${a.length})</b>${a.map(e=>`<div class="hint">${esc(PRJ(e.m.projekt).name)} · ${esc(e.m.bereich)} · ${e.m.typ==="frei"?"Freimeldung":"neuer Mangel"} · ${e.fotos.length} Foto(s)</div>`).join("")}<div style="height:8px"></div><button class="btn sec" id="bSync">Jetzt übertragen</button></div>`:"")+
+  el.innerHTML=(a.length?`<div class="card"><b>Warten auf Übertragung (${a.length})</b>${a.map(e=>`<div class="hint" style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span>${esc(PRJ(e.m.projekt).name)} · ${esc(e.m.bereich)} · ${({frei:"Freimeldung",neu:"neuer Mangel",kein_zutritt:"kein Zutritt",storno:"Rücknahme"})[e.m.typ]||e.m.typ} · ${e.fotos.length} Foto(s)</span><button class="btn sec" data-verw="${esc(e.client_id)}" style="width:auto;padding:4px 10px;margin:0">verwerfen</button></div>`).join("")}<div style="height:8px"></div><button class="btn sec" id="bSync">Jetzt übertragen</button></div>`:"")+
    `<div class="card"><b>Zuletzt übertragen</b>${s.length?s.map(x=>`<div class="hint">${esc(x.t)}${x.w?" · "+esc(x.w):""} · ${esc(PRJ(x.p).name)} · ${esc(x.b)} · ${x.typ==="frei"?"Freimeldung":"neuer Mangel"} · ${esc(String(x.txt).slice(0,60))}</div>`).join(""):'<div class="hint">noch nichts</div>'}</div>`;
-  const b=$("#bSync"); if(b) b.onclick=()=>sync(); }
+  const b=$("#bSync"); if(b) b.onclick=()=>sync();
+  el.querySelectorAll("[data-verw]").forEach(x=>x.onclick=async()=>{ if(!(await ask("Diese noch nicht übertragene Meldung verwerfen? Sie wird nicht gesendet.","Verwerfen"))) return; await qDel(x.dataset.verw); await qInfo(); vLog(el); }); }
 $("#bMenu").onclick=()=>menu();
 function menuDo(ch){
   if(ch==="7"){ go({s:"nutzer"}); return; }
@@ -501,6 +507,9 @@ function dictate(btn,el){ const id=btn.dataset.mic; if(REC){ const same=REC._id=
 addEventListener("popstate",stopRec);
 
 /* ---------- Dialoge (statt confirm/prompt) ---------- */
+function frage(txt,ph=""){ return new Promise(res=>{ const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center";
+  o.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:16px"><p style="margin:0 0 10px;font-size:17px">${esc(txt)}</p><textarea data-t placeholder="${esc(ph)}" style="width:100%;min-height:70px"></textarea><div style="height:8px"></div><button class="btn ok" data-y>OK</button><button class="btn sec" data-n>Abbrechen</button></div>`;
+  const t=o.querySelector("[data-t]"); o.querySelector("[data-y]").onclick=()=>{ const v=t.value.trim(); if(!v){ t.focus(); return; } o.remove(); res(v); }; o.querySelector("[data-n]").onclick=()=>{ o.remove(); res(null); }; document.body.appendChild(o); setTimeout(()=>t.focus(),50); }); }
 function ask(txt,okLab="Ja"){ return new Promise(res=>{ const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center";
   o.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:16px"><p style="margin:0 0 14px;font-size:17px">${esc(txt)}</p><button class="btn ok" data-y>${esc(okLab)}</button><button class="btn sec" data-n>Abbrechen</button></div>`;
   o.querySelector("[data-y]").onclick=()=>{o.remove();res(true)}; o.querySelector("[data-n]").onclick=()=>{o.remove();res(false)}; document.body.appendChild(o); }); }
