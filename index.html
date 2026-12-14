@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.6 (10.12.2026)";
+const VER = "1.7 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -168,7 +168,7 @@ let M = {};          // projekt -> [maengel]
 let B = {};          // projekt -> [bereiche mit Grundriss]
 let G = {};          // projekt -> [geschosse für die Übersicht]
 let VIEW = {s:"start"};
-async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; } }
+async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; MI[p.nr]=(await cGet("mi_"+p.nr))||[]; } }
 async function refresh(silent){
   if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){} }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
@@ -179,7 +179,8 @@ async function refresh(silent){
     try{ const rp=await api("/rest/v1/projekte?select=nr,name,ort,sortierung&aktiv=eq.true&order=sortierung.asc,nr.asc"); const pl=await rp.json(); if(pl.length){ C.projekte=pl; await cPut("projekte",pl); } }catch(e){}
     for(const p of C.projekte){ const r=await api(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M[p.nr]=await r.json(); await cPut("m_"+p.nr,M[p.nr]);
       try{ const rb=await api(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); B[p.nr]=await rb.json(); await cPut("b_"+p.nr,B[p.nr]); }catch(e){}
-      try{ const rg=await api(`/rest/v1/geschosse?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=nr.asc`); G[p.nr]=await rg.json(); await cPut("g_"+p.nr,G[p.nr]); }catch(e){} }
+      try{ const rg=await api(`/rest/v1/geschosse?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=nr.asc`); G[p.nr]=await rg.json(); await cPut("g_"+p.nr,G[p.nr]); }catch(e){}
+      try{ const rm=await api(`/rest/v1/mieter?projekt=eq.${encodeURIComponent(p.nr)}&select=bereich,namen,telefon,leerstand`); MI[p.nr]=await rm.json(); await cPut("mi_"+p.nr,MI[p.nr]); }catch(e){} }
     LS.set("stand",new Date().toLocaleString("de-DE")); if(!silent) toast("Mängelliste aktualisiert"); render(); prefetch();
   }catch(e){ if(!silent) toast("Aktualisieren fehlgeschlagen: "+e.message); }
 }
@@ -190,7 +191,7 @@ async function imgUrl(path){ if(URLS[path]) return URLS[path]; if(PACK&&PACK.img
   if(!b){ if(!navigator.onLine||!SES) return null; try{ b=await (await api("/storage/v1/object/authenticated/fotos/"+path)).blob(); await iPut(path,b); }catch(e){ return null; } }
   return URLS[path]=URL.createObjectURL(b); }
 let PREF=false;
-async function prefetch(){ if(DEMO) return; if(PREF||!navigator.onLine||!SES) return; PREF=true; try{ const have=new Set(await iKeys()); const all=[...new Set(Object.values(G).flat().map(g=>g.plan).concat(Object.values(B).flat().map(b=>b.plan)).filter(Boolean).concat(Object.values(M).flat().flatMap(m=>m.fotos||[])))].filter(p=>!have.has(p));
+async function prefetch(){ if(DEMO) return; if(PREF||!navigator.onLine||!SES) return; PREF=true; try{ const have=new Set(await iKeys()); const all=[...new Set(Object.values(G).flat().map(g=>g.plan).concat(Object.values(B).flat().map(b=>b.plan)).filter(Boolean).concat(Object.values(M).flat().filter(offen).flatMap(m=>m.fotos||[])))].filter(p=>!have.has(p));
     for(let i=0;i<all.length;i++){ if(!navigator.onLine) break; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+all[i])).blob(); await iPut(all[i],b); }catch(e){} if(i%10===0) $("#pf")&&($("#pf").textContent=`Vorher-Fotos für offline: ${i+1}/${all.length}`); }
     $("#pf")&&($("#pf").textContent=""); }finally{ PREF=false; } }
 function bigImg(u){ const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;display:flex;align-items:center;justify-content:center"; o.innerHTML=`<img src="${u}" style="max-width:100%;max-height:100%">`; o.onclick=()=>o.remove(); document.body.appendChild(o); }
@@ -265,6 +266,13 @@ function bereiche(nr){ const map=new Map(); (B[nr]||[]).forEach(b=>map.set(b.ber
   for(const m of (M[nr]||[])){ if(!map.has(m.bereich)) map.set(m.bereich,{k:m.bereich,name:m.bereich_name||m.bereich,all:0,open:0,sort:m.sortierung}); const b=map.get(m.bereich); if(!b.b) b.sort=Math.min(b.sort,m.sortierung); b.all++; if(offen(m)&&m.status!=="freigemeldet") b.open++; }
   return [...map.values()].sort((a,b)=>a.sort-b.sort); }
 const BER=(nr,k)=>(B[nr]||[]).find(b=>b.bereich===k)||null;
+/* Positionen ohne Ort (bisher geführte Liste) und Checkliste: kein Pin, nur in der Liste */
+const OHNE=m=>m.x==null||m.y==null||/^ohne Ort/i.test(m.raum||"")||(m.raum==="Mängelliste (bisher geführt)"&&m.raum_nr==null);
+/* Mieter je Wohnung (nur Anzeige, Rechte in der DB) */
+let MI={};
+function mieterHtml(nr,k){ const x=(MI[nr]||[]).find(q=>q.bereich===k); if(!x) return ""; if(x.leerstand) return `<div class="stand" style="border-left-color:#8a96a3"><b>Mieter:</b> Leerstand</div>`;
+  const tel=String(x.telefon||"").split(/[,;\/]| und /).map(t=>t.trim()).filter(Boolean);
+  return `<div class="stand"><b>Mieter:</b> ${esc((x.namen||[]).join(", ")||"–")}${tel.map(t=>` · <a href="tel:${esc(t.replace(/[^\d+]/g,""))}">📞 ${esc(t)}</a>`).join("")}</div>`; }
 /* ---------- Grundriss mit Pins ---------- */
 let ZOOM=LS.get("zoom",100);
 function planHtml(){ return `<div class="zb"><button type="button" data-z="-">−</button><button type="button" data-z="+">+</button><span id="zl"></span></div><div class="pw" id="pw"><div class="pz" id="pz"><div class="hint" style="padding:20px">Grundriss wird geladen …</div></div></div>`; }
@@ -369,15 +377,16 @@ function vPrj(el,v){ const p=PRJ(v.p); $("#ttl").textContent=p.name; const bs=be
     w.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>go({s:"ber",p:v.p,b:b.dataset.u,f:"o"})); }); }
 function vBer(el,v){ const all=(M[v.p]||[]).filter(m=>m.bereich===v.b); const ber=BER(v.p,v.b); const name=(ber&&ber.name)||(all[0]&&all[0].bereich_name)||v.b; $("#ttl").textContent=PRJ(v.p).name+" · "+name;
   const L=all.filter(m=>v.f==="a"||(offen(m)&&m.status!=="freigemeldet"&&!PENDING.has(m.projekt+"|"+m.ref)));
-  const ohne=L.filter(m=>m.x==null).length;
+  const ohne=L.filter(OHNE).length;
   el.innerHTML=`<div class="seg"><button data-f="o" class="${v.f!=="a"?"on":""}">offen</button><button data-f="a" class="${v.f==="a"?"on":""}">alle (${all.length})</button></div>
-   ${ber&&ber.plan?planHtml()+`<p class="hint">Pin antippen öffnet die Position. Orange = offen, blau = freigemeldet, grün = erledigt.${ohne?` ${ohne} Position(en) ohne Pin (z. B. Checkliste) nur in der Liste.`:""}</p>`:""}
+   ${ber&&ber.plan?planHtml()+`<p class="hint">Pin antippen öffnet die Position. Orange = offen, blau = freigemeldet, grün = erledigt.${ohne?` ${ohne} Position(en) ohne Ort (bisher geführte Liste, Checkliste) nur in der Liste.`:""}</p>`:""}
+   ${mieterHtml(v.p,v.b)}
    <button class="btn sec" id="bNeu">+ Neuen Mangel in ${esc(name)} melden</button>
    <div class="list">${L.map(m=>`<div class="item" data-r="${esc(m.ref)}"><div class="t">${m.art==="cl"?"Checkliste ":"Pos. "}${esc(m.nr)} · ${esc(m.text||"").slice(0,120)}</div><div class="m">${stTag(m)}${exTag(m)} ${esc([m.raum,m.gewerk,m.bis?"bis "+m.bis:"",(m.fotos||[]).length?"📷 "+m.fotos.length:""].filter(Boolean).join(" · "))}</div></div>`).join("")||'<div class="item">Keine offenen Positionen.</div>'}</div>`;
   el.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ VIEW=Object.assign({},v,{f:b.dataset.f}); history.replaceState(VIEW,""); render(); });
   el.querySelectorAll("[data-r]").forEach(d=>d.onclick=()=>go({s:"det",p:v.p,r:d.dataset.r}));
   $("#bNeu").onclick=()=>go({s:"neu",p:v.p,b:v.b});
-  if(ber&&ber.plan) planDraw(ber,L.filter(m=>m.x!=null).map(m=>({x:m.x,y:m.y,lab:m.nr,ref:m.ref,cls:pinCls(m)})),{onPin:r=>go({s:"det",p:v.p,r})}); }
+  if(ber&&ber.plan) planDraw(ber,L.filter(m=>!OHNE(m)).map(m=>({x:m.x,y:m.y,lab:m.nr,ref:m.ref,cls:pinCls(m)})),{onPin:r=>go({s:"det",p:v.p,r})}); }
 function photoBlock(){ return `<label>Fotos</label><div class="thumbs" id="thumbs"></div>
   <button class="btn pri" id="bCam">📷 Foto aufnehmen</button><button class="btn sec" id="bGal">Foto aus Galerie</button>`; }
 function wirePhoto(){ $("#bCam").onclick=()=>pickPhoto(true); $("#bGal").onclick=()=>pickPhoto(false); drawThumbs(); }
@@ -385,8 +394,8 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
   $("#ttl").textContent=(m.bereich_name||m.bereich)+" · "+(m.art==="cl"?"Checkliste ":"Pos. ")+m.nr;
   const pend=PENDING.has(m.projekt+"|"+m.ref);
   el.innerHTML=`<div class="card"><div>${stTag(m)}${exTag(m)}</div><p style="margin:8px 0;font-weight:600">${esc(m.text)}</p>
-   <div class="hint">${esc([m.raum,m.gewerk,m.bis?"erledigen bis "+m.bis:""].filter(Boolean).join(" · "))}</div>${m.x!=null&&BER(m.projekt,m.bereich)&&BER(m.projekt,m.bereich).plan?`<label>Lage im Grundriss</label>`+planHtml():""}
-   ${m.termin?`<div class="stand"><b>Termin:</b> ${esc(m.termin)}</div>`:""}${m.zutritt?`<div class="stand" style="border-left-color:var(--org)"><b>Letzter Versuch:</b> ${esc(m.zutritt)}</div>`:""}
+   <div class="hint">${esc([m.raum,m.gewerk,m.bis?"erledigen bis "+m.bis:""].filter(Boolean).join(" · "))}</div>${OHNE(m)?'<div class="hint" style="margin-top:4px">ohne Ort – siehe Text / bisher geführte Liste</div>':""}${!OHNE(m)&&BER(m.projekt,m.bereich)&&BER(m.projekt,m.bereich).plan?`<label>Lage im Grundriss</label>`+planHtml():""}
+   ${mieterHtml(m.projekt,m.bereich)}${m.termin?`<div class="stand"><b>Termin:</b> ${esc(m.termin)}</div>`:""}${m.zutritt?`<div class="stand" style="border-left-color:var(--org)"><b>Letzter Versuch:</b> ${esc(m.zutritt)}</div>`:""}
    ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}${(m.fotos||[]).length?`<label>Vorher-Fotos (${m.fotos.length}) – antippen zum Vergrößern</label><div class="thumbs" id="vor"></div>`:'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}</div>
    ${!offen(m)?'<div class="card"><b>Abgenommen</b><p class="hint">Diese Position ist abgenommen. Eine Freimeldung ist nicht mehr möglich.</p></div>':`<div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
    ${photoBlock()}
@@ -397,7 +406,7 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
    <div class="row" style="display:flex;flex-wrap:wrap;gap:6px">${["nicht angetroffen","Tür nicht geöffnet","Schlüssel fehlt"].map(t=>`<button class="btn" data-zt="${t}" style="flex:1 1 30%;padding:8px 6px;font-size:15px">${t}</button>`).join("")}</div>
    <label>oder eigener Text ${micBtn("fZt")}</label><input id="fZt" placeholder="z. B. Mieter bittet um Termin nach 16 Uhr"><div style="height:8px"></div><button class="btn" id="bZt">Kein Zutritt melden</button></div>`}`;
   if(offen(m)) wirePhoto(); wireMics();
-  if(m.x!=null) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
+  if(!OHNE(m)) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
   (async()=>{ const v=$("#vor"); if(!v) return; for(const p of m.fotos){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u); v.appendChild(d); } })();
   const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); toast("„Kein Zutritt“ gemeldet"); history.back(); };
   if(!offen(m)) return;
@@ -421,7 +430,7 @@ function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+
     $("#rl").innerHTML=((ber&&ber.raeume)||[]).map(r=>`<option value="${esc(lab(ber,r))}">`).join("");
     if(!ber||!ber.plan){ $("#nPlan").innerHTML=""; return; }
     $("#nPlan").innerHTML=`<label>Lage im Grundriss – auf die Stelle tippen</label>`+planHtml()+`<p class="hint" id="nPos">Noch keine Stelle gewählt.</p>`;
-    const pins=(M[v.p]||[]).filter(m=>m.bereich===k&&m.x!=null&&offen(m)).map(m=>({x:m.x,y:m.y,lab:m.nr,cls:pinCls(m)}));
+    const pins=(M[v.p]||[]).filter(m=>m.bereich===k&&!OHNE(m)&&offen(m)).map(m=>({x:m.x,y:m.y,lab:m.nr,cls:pinCls(m)}));
     const put=()=>planDraw(ber,pins.concat(NEU.x!=null?[{x:NEU.x,y:NEU.y,cls:"new"}]:[]),{onTap:(x,y)=>{ NEU.x=x; NEU.y=y; const r=nearRoom(ber,x,y); NEU.rn=r?r.n:null; if(r) $("#nR").value=lab(ber,r); $("#nPos").textContent=r?`Stelle gesetzt – Raum vorgeschlagen: ${lab(ber,r)} (bei Bedarf ändern)`:"Stelle gesetzt."; put(); }});
     put(); };
   $("#nB").onchange=drawN; drawN();
