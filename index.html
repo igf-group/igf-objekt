@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.8 (14.12.2026)";
+const VER = "1.7.9 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -473,16 +473,20 @@ function menuDo(ch){
 /* ---------- Diktieren (Spracherkennung des Browsers, Deutsch) ---------- */
 const SRec=window.SpeechRecognition||window.webkitSpeechRecognition; let REC=null;
 function micBtn(id){ return SRec?`<button type="button" class="mic" data-mic="${id}">🎤 Diktieren</button>`:""; }
-function wireMics(){ document.querySelectorAll("[data-mic]").forEach(b=>b.onclick=()=>dictate(b,$("#"+b.dataset.mic))); }
-function stopRec(){ if(REC){ try{REC.stop()}catch(e){} } }
-function dictate(btn,el){ if(REC){ const same=REC._btn===btn; stopRec(); if(same) return; }
-  const r=new SRec(); r.lang="de-DE"; r.continuous=true; r.interimResults=true; r._btn=btn; REC=r;
-  const base=el.value?el.value.replace(/\s*$/," "):""; let fin="";
-  r.onresult=e=>{ let tmp=""; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t+" "; else tmp+=t; }
-    let v=(base+fin+tmp).replace(/\s+/g," ").trimStart(); el.value=v.charAt(0).toUpperCase()+v.slice(1); };
-  r.onerror=e=>{ toast(e.error==="not-allowed"?"Mikrofon nicht erlaubt – bitte in Chrome freigeben":e.error==="network"?"Diktieren braucht Netz – sonst Mikrofon der Tastatur nutzen":"Diktieren: "+e.error); };
-  r.onend=()=>{ btn.classList.remove("on"); btn.textContent="🎤 Diktieren"; if(REC===r) REC=null; el.value=el.value.trim(); };
-  try{ r.start(); btn.classList.add("on"); btn.textContent="■ Stopp"; }catch(e){ toast("Diktieren nicht möglich"); REC=null; } }
+function wireMics(){ document.querySelectorAll("[data-mic]").forEach(b=>b.onclick=()=>dictate(b,$("#"+b.dataset.mic))); micUI(); }
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+/* Knopfzustand immer aus REC ableiten – Knöpfe werden beim Hintergrund-Abgleich neu gezeichnet */
+function micUI(){ document.querySelectorAll("[data-mic]").forEach(b=>{ const on=!!(REC&&REC._id===b.dataset.mic); b.classList.toggle("on",on); b.textContent=on?"■ Stopp":"🎤 Diktieren"; }); }
+/* iPhone/iPad: stop() beendet die Erkennung oft nicht – Zustand sofort zurücksetzen, notfalls abort() */
+function stopRec(){ if(!REC) return; const r=REC; REC=null; try{r.stop()}catch(e){} setTimeout(()=>{ try{r.abort()}catch(e){} },700); micUI(); }
+function dictate(btn,el){ const id=btn.dataset.mic; if(REC){ const same=REC._id===id; stopRec(); if(same) return; }
+  const r=new SRec(); r.lang="de-DE"; r.continuous=!IOS; r.interimResults=true; r._id=id; REC=r;
+  const feld=()=>$("#"+id)||el; const base=feld().value?feld().value.replace(/\s*$/," "):""; let fin="";
+  r.onresult=e=>{ if(r!==REC) return; let tmp=""; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) fin+=t+" "; else tmp+=t; }
+    let v=(base+fin+tmp).replace(/\s+/g," ").trimStart(); feld().value=v.charAt(0).toUpperCase()+v.slice(1); };
+  r.onerror=e=>{ if(e.error==="aborted"||e.error==="no-speech") return; toast(e.error==="not-allowed"?"Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben":e.error==="network"?"Diktieren braucht Netz – sonst Mikrofon der Tastatur nutzen":"Diktieren: "+e.error); };
+  r.onend=()=>{ if(REC===r) REC=null; const f=feld(); if(f) f.value=f.value.trim(); micUI(); };
+  try{ r.start(); micUI(); }catch(e){ toast("Diktieren nicht möglich"); REC=null; micUI(); } }
 addEventListener("popstate",stopRec);
 
 /* ---------- Dialoge (statt confirm/prompt) ---------- */
