@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.7 (14.12.2026)";
+const VER = "1.7.8 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -188,11 +188,14 @@ async function refresh(silent){
 /* ---------- Vorher-Fotos (aus der Abnahme-App), offline vorgehalten ---------- */
 const URLS={};
 async function imgUrl(path){ if(URLS[path]) return URLS[path]; if(PACK&&PACK.img[path]) return PACK.img[path]; if(String(path).startsWith("demo:")) return URLS[path]=demoImg(path); let b=await iGet(path).catch(()=>null);
-  if(!b){ if(!navigator.onLine||!SES) return null; try{ b=await (await api("/storage/v1/object/authenticated/fotos/"+path)).blob(); await iPut(path,b); }catch(e){ return null; } }
+  if(b&&!(b instanceof Blob)) b=new Blob([b.buf||b],{type:b.type||"image/jpeg"}); /* iPhone: Bilder als ArrayBuffer gespeichert */
+  if(!b){ if(!navigator.onLine||!SES) return null; try{ b=await (await api("/storage/v1/object/authenticated/fotos/"+path)).blob(); }catch(e){ return null; } await imgSave(path,b); }
   return URLS[path]=URL.createObjectURL(b); }
+/* iPhone/iPad (Safari): Blobs in IndexedDB sind unzuverlässig – als ArrayBuffer ablegen; ein Fehler beim Zwischenspeichern darf die Anzeige nie verhindern */
+async function imgSave(path,b){ try{ const buf=await b.arrayBuffer(); await iPut(path,{buf,type:b.type||"image/jpeg"}); }catch(e){ console.warn("Bild-Zwischenspeicher",e); } }
 let PREF=false;
-async function prefetch(){ if(DEMO) return; if(PREF||!navigator.onLine||!SES) return; PREF=true; try{ const have=new Set(await iKeys()); const all=[...new Set(Object.values(G).flat().map(g=>g.plan).concat(Object.values(B).flat().map(b=>b.plan)).filter(Boolean).concat(Object.values(M).flat().filter(offen).flatMap(m=>m.fotos||[])))].filter(p=>!have.has(p));
-    for(let i=0;i<all.length;i++){ if(!navigator.onLine) break; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+all[i])).blob(); await iPut(all[i],b); }catch(e){} if(i%10===0) $("#pf")&&($("#pf").textContent=`Vorher-Fotos für offline: ${i+1}/${all.length}`); }
+async function prefetch(){ if(DEMO) return; if(PREF||!navigator.onLine||!SES) return; PREF=true; try{ const have=new Set(await iKeys()); const all=[...new Set(Object.values(G).flat().map(g=>g.plan).concat(Object.values(B).flat().map(b=>b.plan)).filter(Boolean).concat(Object.values(M).flat().filter(offen).flatMap(m=>m.fotos||[])))].filter(p=>!have.has(p)&&!String(p).startsWith("demo:"));
+    for(let i=0;i<all.length;i++){ if(!navigator.onLine) break; try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+all[i])).blob(); await imgSave(all[i],b); }catch(e){} if(i%10===0) $("#pf")&&($("#pf").textContent=`Vorher-Fotos für offline: ${i+1}/${all.length}`); }
     $("#pf")&&($("#pf").textContent=""); }finally{ PREF=false; } }
 function bigImg(u){ const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;display:flex;align-items:center;justify-content:center"; o.innerHTML=`<img src="${u}" style="max-width:100%;max-height:100%">`; o.onclick=()=>o.remove(); document.body.appendChild(o); }
 
