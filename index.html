@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7 (14.12.2026)";
+const VER = "1.7.1 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -170,7 +170,7 @@ let G = {};          // projekt -> [geschosse für die Übersicht]
 let VIEW = {s:"start"};
 async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; MI[p.nr]=(await cGet("mi_"+p.nr))||[]; } }
 async function refresh(silent){
-  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){} }
+  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){ if(!SES) return sperren("Sitzung abgelaufen – bitte neu anmelden."); } }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
   if(DEMO&&PACK){ const n=PACK.projekt.nr; B={[n]:PACK.bereiche}; G={[n]:PACK.geschosse}; if(!(M[n]||[]).length||LS.get("packv","")!==PACK.v){ M={[n]:JSON.parse(JSON.stringify(PACK.maengel))}; await cPut("m_"+n,M[n]); LS.set("packv",PACK.v); } LS.set("stand","Testdaten"); render(); return; }
   if(DEMO){ B=demoBer(); G=demoGes(); await cPut("b_99-001",B["99-001"]); if(!(M["99-001"]||[]).length||!("x" in M["99-001"][0])){ M=demoData(); await cPut("m_99-001",M["99-001"]); } LS.set("stand","Demo-Daten"); render(); return; }
