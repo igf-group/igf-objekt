@@ -161,7 +161,7 @@ function demoImg(path){ if(path.startsWith("demo:plan_")) return demoPlan(path.s
   x.fillStyle="#1d2530"; x.font="bold 34px sans-serif"; x.textAlign="center"; x.fillText(path.includes("nach")?"Testfoto (nachher)":"Testfoto (vorher)",320,220); x.font="24px sans-serif"; x.fillText(path.replace("demo:","").replace(/_/g," · "),320,265); return c.toDataURL("image/jpeg",0.7); }
 async function bild(p){ if(!p) return null; if(URLS[p]) return URLS[p]; if(String(p).startsWith("demo:")) return URLS[p]=demoImg(p); try{ const b=await (await api("/storage/v1/object/authenticated/fotos/"+p)).blob(); return URLS[p]=URL.createObjectURL(b); }catch(e){ return null; } }
 async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML='<div class="card">Daten werden geladen …</div>';
-  P=await J("/rest/v1/projekte?select=*&order=sortierung.asc");
+  P=await J("/rest/v1/projekte?select=*&aktiv=eq.true&order=sortierung.asc");
   const ps=PRJ?P.filter(p=>p.nr===PRJ):P; M=[]; B={};
   for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
     (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan,sortierung`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
