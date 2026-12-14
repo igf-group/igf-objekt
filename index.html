@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.1 (14.12.2026)";
+const VER = "1.7.2 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -454,7 +454,9 @@ function menuDo(ch){
   else if(ch==="6"&&DEMO){ location.href=location.pathname+"?demo=0"; } };
 
 /* ---------- Diktieren (Spracherkennung des Browsers, Deutsch) ---------- */
-const SRec=window.SpeechRecognition||window.webkitSpeechRecognition; let REC=null;
+/* iPhone/iPad: Safari fragt bei jedem Diktieren neu nach dem Mikrofon – dort stattdessen das Mikrofon der Tastatur nutzen */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const SRec=IOS?null:(window.SpeechRecognition||window.webkitSpeechRecognition); let REC=null;
 function micBtn(id){ return SRec?`<button type="button" class="mic" data-mic="${id}">🎤 Diktieren</button>`:""; }
 function wireMics(){ document.querySelectorAll("[data-mic]").forEach(b=>b.onclick=()=>dictate(b,$("#"+b.dataset.mic))); }
 function stopRec(){ if(REC){ try{REC.stop()}catch(e){} } }
