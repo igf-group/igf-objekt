@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.4 (14.12.2026)";
+const VER = "1.7.5 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -321,7 +321,7 @@ function vSetup(el){ $("#ttl").textContent="Einrichtung";
 function vLogin(el){ $("#ttl").textContent="Anmelden";
   el.innerHTML=`<div class="card"><label>E-Mail (Firmenadresse)</label><input id="lE" type="email" autocomplete="username" value="${esc(LS.get("email",""))}">
    <label>Passwort</label><input id="lP" type="password" autocomplete="current-password">
-   <div style="height:12px"></div><button class="btn pri" id="lOk">Anmelden</button><div class="err" id="lErr"></div>
+   <div style="height:12px"></div><button class="btn pri" id="lOk">Anmelden</button><div class="err" id="lErr"></div><p class="hint" style="text-align:right;margin:8px 0 0">Version ${VER}</p>
    <p class="hint">Zugang und Kürzel vergibt die Bauleitung. Name und Kürzel stehen bei jeder Meldung, mit Datum und Uhrzeit.${DEMO?"":" Die Anmeldung ist einmal mit Netz nötig, danach geht die Erfassung auch offline."}</p></div>
    ${DEMO?`<div class="card"><b>Demo-Zugänge</b> (Passwort jeweils <code>demo</code>)${dUsers().map(u=>`<div class="hint" style="margin-top:6px"><a href="#" data-du="${esc(u.email)}">${esc(u.email)}</a> – ${esc(u.kuerzel)}, ${u.rolle}${u.aktiv?"":" · <b>gesperrt</b>"}</div>`).join("")}</div>`:""}`;
   el.querySelectorAll("[data-du]").forEach(a=>a.onclick=e=>{ e.preventDefault(); $("#lE").value=a.dataset.du; $("#lP").value="demo"; });
@@ -363,7 +363,7 @@ function vNuEd(el,v){ const a=dUsers(); const u=v.i>=0?a[v.i]:{email:"",name:"",
     toast(v.i>=0?"Gespeichert":"Nutzer angelegt – Zugangsdaten mitteilen"); history.back(); }; }
 function vStart(el){ $("#ttl").textContent="IGF Abnahme";
   el.innerHTML=C.projekte.map(p=>{ const a=M[p.nr]||[]; const o=a.filter(m=>offen(m)&&m.status!=="freigemeldet").length; return `<button class="btn" data-p="${p.nr}"><span class="n ${o?"":"z"}">${o} offen</span>${esc(p.name)}<small>${esc(p.nr)} · ${esc(p.ort||"")}</small></button>`; }).join("")+
-   `<p class="hint" id="pf"></p><p class="hint">Stand der Mängelliste: ${esc(LS.get("stand","noch nicht geladen"))} · angemeldet: <b>${esc(WER())}</b>${PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle)&&DEMO?' · <a href="#" id="toNu">Nutzerverwaltung</a>':""}</p>`;
+   `<p class="hint" id="pf"></p><p class="hint">App-Version <b>${VER}</b> · Stand der Mängelliste: ${esc(LS.get("stand","noch nicht geladen"))} · angemeldet: <b>${esc(WER())}</b>${PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle)&&DEMO?' · <a href="#" id="toNu">Nutzerverwaltung</a>':""}</p>`;
   el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>go({s:"prj",p:b.dataset.p})); const tn=$("#toNu"); if(tn) tn.onclick=e=>{ e.preventDefault(); go({s:"nutzer"}); }; }
 function cnt(nr,k){ const L=(M[nr]||[]).filter(m=>m.bereich===k); const fm=L.filter(m=>offen(m)&&(m.status==="freigemeldet"||PENDING.has(m.projekt+"|"+m.ref))).length; const o=L.filter(m=>offen(m)).length-fm; return {all:L.length,o,fm}; }
 function badge(c){ return c.o?`<i class="o">${c.o} offen</i>`:c.fm?`<i class="f">${c.fm} gemeldet</i>`:c.all?`<i class="k">✓ erledigt</i>`:`<i>–</i>`; }
