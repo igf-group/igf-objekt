@@ -117,6 +117,10 @@ const LS={get(k,d){ try{ const v=localStorage.getItem("buero_"+k); return v==nul
 const Q=new URLSearchParams(location.search); if(Q.get("url")){ LS.set("url",Q.get("url")); LS.set("key",Q.get("key")||""); }
 const URL0=()=>LS.get("url",null)||C.SUPABASE_URL, KEY=()=>LS.get("key",null)||C.SUPABASE_KEY;
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+/* Fotos einer Position gruppieren: Checkliste = Bilder aus dem Gutachten + eigene Fotos IGF (nicht "vorher") */
+function fotoGr(m){ const f=m.fotos||[]; if(m.art!=="cl") return f.length?[{t:"Vorher-Fotos",a:f}]:[];
+  const igf=new Set(((m.daten&&m.daten.photos)||[]).map(p=>String(p).replace(/^sb:/,""))); const g=f.filter(p=>!igf.has(p)), e=f.filter(p=>igf.has(p));
+  return [g.length?{t:"Bilder aus dem Gutachten",a:g}:null,e.length?{t:"Fotos IGF",a:e}:null].filter(Boolean); }
 const OHNE=m=>m.x==null||m.y==null||/^ohne Ort/i.test(m.raum||"")||(m.raum==="Mängelliste (bisher geführt)"&&m.raum_nr==null);
 const OK=["erledigt","ok","akzeptiert"];
 const STAMP=iso=>{ const d=new Date(iso); return d.toLocaleDateString("de-DE")+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}); };
@@ -255,7 +259,7 @@ async function det(m){ const k=m.projekt+"|"+m.ref; $("#dTtl").textContent=`${PN
    ${m.stand?`<div class="box"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}
    ${m.freimeldung?`<div class="mut" style="margin-top:6px">Freimeldung: ${esc(m.freimeldung)}</div>`:""}${m.termin?`<div class="mut">Termin: ${esc(m.termin)}</div>`:""}${m.zutritt?`<div style="color:var(--red)">${esc(m.zutritt)}</div>`:""}
    <div class="row" style="align-items:flex-start;margin-top:10px">${ber&&ber.plan&&!OHNE(m)?`<div class="plan" style="width:300px"><img data-p="${esc(ber.plan)}"><div class="pin" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div></div>`:""}
-   <div style="flex:1"><label>Vorher-Fotos</label><div class="thumbs" data-f="${esc(JSON.stringify(m.fotos||[]))}"></div></div></div>
+   <div style="flex:1">${fotoGr(m).map(g=>`<label>${esc(g.t)}</label><div class="thumbs" data-f="${esc(JSON.stringify(g.a))}"></div>`).join("")||"<label>Vorher-Fotos</label>"}</div></div>
    ${offen?`<div class="box"><h4>Aktion</h4><div class="row">${!AB()?"":m.status==="freigemeldet"?'<button class="btn ok" id="aOk">Abnehmen</button><button class="btn no" id="aNo">Ablehnen</button>':'<button class="btn ok" id="aOk2">Abnehmen nach Foto</button>'}<button class="btn" id="aFrei">Freimelden (Foto / Telefon)</button><button class="btn" id="aZt">Kein Zutritt</button><button class="btn" id="aTm">Termin</button></div><div id="aForm"></div></div>`:""}
    <h4 style="margin:14px 0 4px">Verlauf</h4>${V.length?V.map(x=>`<div class="verl ${x.wirkung==="storniert"?"storniert":""}"><b>${TYP[x.typ]||x.typ}</b> · ${esc(STAMP(x.aufgenommen||x.erstellt))} · ${esc((x.melder_name||x.melder||"").split(" (")[0])} · <span class="mut">${HER[x.herkunft]||""}</span>${x.wirkung==="doppelt"?' <span class="tag gry">doppelt, nur Hinweis</span>':""}
      ${x.status_neu?` → ${esc(x.status_neu)}`:""}${x.termin_am?` → ${new Date(x.termin_am).toLocaleDateString("de-DE")} ${esc(x.termin_zeit||"")}`:""}${x.foto_von?(x.meldeweg==="telefon"?` · telefonisch von ${esc(x.foto_von)}`:` · Foto von ${esc(x.foto_von)}`):""}${x.bemerkung?`<div>${esc(x.bemerkung)}</div>`:""}

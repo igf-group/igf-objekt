@@ -78,7 +78,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.7.3 (14.12.2026)";
+const VER = "1.7.4 (14.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -266,6 +266,10 @@ function bereiche(nr){ const map=new Map(); (B[nr]||[]).forEach(b=>map.set(b.ber
   for(const m of (M[nr]||[])){ if(!map.has(m.bereich)) map.set(m.bereich,{k:m.bereich,name:m.bereich_name||m.bereich,all:0,open:0,sort:m.sortierung}); const b=map.get(m.bereich); if(!b.b) b.sort=Math.min(b.sort,m.sortierung); b.all++; if(offen(m)&&m.status!=="freigemeldet") b.open++; }
   return [...map.values()].sort((a,b)=>a.sort-b.sort); }
 const BER=(nr,k)=>(B[nr]||[]).find(b=>b.bereich===k)||null;
+/* Fotos einer Position gruppieren: Checkliste = Bilder aus dem Gutachten + eigene Fotos IGF (nicht "vorher") */
+function fotoGr(m){ const f=m.fotos||[]; if(m.art!=="cl") return f.length?[{t:"Vorher-Fotos",a:f}]:[];
+  const igf=new Set(((m.daten&&m.daten.photos)||[]).map(p=>String(p).replace(/^sb:/,""))); const g=f.filter(p=>!igf.has(p)), e=f.filter(p=>igf.has(p));
+  return [g.length?{t:"Bilder aus dem Gutachten",a:g}:null,e.length?{t:"Fotos IGF",a:e}:null].filter(Boolean); }
 /* Positionen ohne Ort (bisher geführte Liste) und Checkliste: kein Pin, nur in der Liste */
 const OHNE=m=>m.x==null||m.y==null||/^ohne Ort/i.test(m.raum||"")||(m.raum==="Mängelliste (bisher geführt)"&&m.raum_nr==null);
 /* Mieter je Wohnung (nur Anzeige, Rechte in der DB) */
@@ -396,7 +400,7 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
   el.innerHTML=`<div class="card"><div>${stTag(m)}${exTag(m)}</div><p style="margin:8px 0;font-weight:600">${esc(m.text)}</p>
    <div class="hint">${esc([m.raum,m.gewerk,m.bis?"erledigen bis "+m.bis:""].filter(Boolean).join(" · "))}</div>${OHNE(m)?'<div class="hint" style="margin-top:4px">ohne Ort – siehe Text / bisher geführte Liste</div>':""}${!OHNE(m)&&BER(m.projekt,m.bereich)&&BER(m.projekt,m.bereich).plan?`<label>Lage im Grundriss</label>`+planHtml():""}
    ${mieterHtml(m.projekt,m.bereich)}${m.termin?`<div class="stand"><b>Termin:</b> ${esc(m.termin)}</div>`:""}${m.zutritt?`<div class="stand" style="border-left-color:var(--org)"><b>Letzter Versuch:</b> ${esc(m.zutritt)}</div>`:""}
-   ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}${(m.fotos||[]).length?`<label>Vorher-Fotos (${m.fotos.length}) – antippen zum Vergrößern</label><div class="thumbs" id="vor"></div>`:'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}</div>
+   ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}${fotoGr(m).length?fotoGr(m).map((g,i)=>`<label>${esc(g.t)} (${g.a.length}) – antippen zum Vergrößern</label><div class="thumbs" data-vg="${i}"></div>`).join(""):'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}</div>
    ${!offen(m)?'<div class="card"><b>Abgenommen</b><p class="hint">Diese Position ist abgenommen. Eine Freimeldung ist nicht mehr möglich.</p></div>':`<div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
    ${photoBlock()}
    <label>Was wurde gemacht? (optional) ${micBtn("fBem")}</label><textarea id="fBem" placeholder="z. B. Fenster eingestellt, Silikon erneuert"></textarea>
@@ -407,7 +411,7 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
    <label>oder eigener Text ${micBtn("fZt")}</label><input id="fZt" placeholder="z. B. Mieter bittet um Termin nach 16 Uhr"><div style="height:8px"></div><button class="btn" id="bZt">Kein Zutritt melden</button></div>`}`;
   if(offen(m)) wirePhoto(); wireMics();
   if(!OHNE(m)) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
-  (async()=>{ const v=$("#vor"); if(!v) return; for(const p of m.fotos){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u); v.appendChild(d); } })();
+  fotoGr(m).forEach(async(g,i)=>{ const v=el.querySelector(`[data-vg="${i}"]`); if(!v) return; for(const p of g.a){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u); v.appendChild(d); } });
   const zt=async(t)=>{ t=(t||"").trim(); if(!t){ toast("Bitte Grund angeben"); return; } PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"kein_zutritt",bemerkung:t}); toast("„Kein Zutritt“ gemeldet"); history.back(); };
   if(!offen(m)) return;
   el.querySelectorAll("[data-zt]").forEach(b=>b.onclick=()=>zt(b.dataset.zt)); $("#bZt").onclick=()=>zt($("#fZt").value);
