@@ -119,8 +119,9 @@ const URL0=()=>LS.get("url",null)||C.SUPABASE_URL, KEY=()=>LS.get("key",null)||C
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 /* Fotos einer Position gruppieren: Checkliste = Bilder aus dem Gutachten + eigene Fotos IGF (nicht "vorher") */
 /* Fotos aus zurückgenommenen (stornierten) Freimeldungen nicht mehr anzeigen – sie bleiben im Verlauf/Speicher, gelten aber nicht */
-let STORN=new Set();
-function fotoGr(m){ const f=(m.fotos||[]).filter(p=>!STORN.has(p)); if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:")&&!STORN.has(p));
+let STORN=new Set(), AUS=new Set();
+const SICHT=a=>(a||[]).filter(p=>!STORN.has(p)&&!AUS.has(p));
+function fotoGr(m){ const f=(m.fotos||[]).filter(p=>!STORN.has(p)&&!AUS.has(p)); if(m.art!=="cl"){ const d=m.daten||{}, n=(d.photosNach||[]).map(p=>String(p).replace(/^sb:/,"")).filter(p=>!p.startsWith("data:")&&!STORN.has(p)&&!AUS.has(p));
     return [f.length?{t:"Vorher-Fotos",a:f}:null,n.length?{t:"Nachher-Fotos"+(d.erlDat?" · erledigt am "+d.erlDat:""),a:n}:null].filter(Boolean); }
   const igf=new Set(((m.daten&&m.daten.photos)||[]).map(p=>String(p).replace(/^sb:/,""))); const g=f.filter(p=>!igf.has(p)), e=f.filter(p=>igf.has(p));
   return [g.length?{t:"Bilder aus dem Gutachten",a:g}:null,e.length?{t:"Fotos IGF",a:e}:null].filter(Boolean); }
@@ -173,6 +174,7 @@ async function laden(){ if(ICH&&!(await nochDa())) return; $("#main").innerHTML=
   for(const p of ps){ const a=await J(`/rest/v1/maengel?projekt=eq.${encodeURIComponent(p.nr)}&select=*&order=sortierung.asc`); M.push(...a);
     (await J(`/rest/v1/bereiche?projekt=eq.${encodeURIComponent(p.nr)}&select=projekt,bereich,name,plan,sortierung`)).forEach(b=>B[b.projekt+"|"+b.bereich]=b); }
   try{ STORN=new Set((await J("/rest/v1/meldungen?typ=eq.frei&wirkung=eq.storniert&select=fotos")).flatMap(x=>x.fotos||[])); }catch(e){}
+  try{ AUS=new Set((await J("/rest/v1/foto_aus?select=pfad")).map(x=>x.pfad)); }catch(e){}
   const fm=M.filter(m=>m.status==="freigemeldet"); MEL={};
   for(let i=0;i<fm.length;i+=40){ const part=fm.slice(i,i+40); const refs=part.map(m=>'"'+m.ref+'"').join(",");
     const L=await J(`/rest/v1/meldungen?ref=in.(${encodeURIComponent(refs)})&typ=eq.frei&select=*&order=erstellt.asc`); L.forEach(x=>{ (MEL[x.projekt+"|"+x.ref]=MEL[x.projekt+"|"+x.ref]||[]).push(x); }); }
@@ -199,7 +201,7 @@ function vPruef(){ const L=M.filter(m=>m.status==="freigemeldet");
     return `<div class="card" data-k="${esc(k)}"><div class="row" style="justify-content:space-between"><div><b>${esc(PNAME(m.projekt))} · ${esc(m.bereich_name||m.bereich)} · ${m.art==="cl"?"Checkliste":"Pos."} ${esc(m.nr)}</b> ${exTag(m)}<div>${esc(m.text)}</div><div class="mut">${esc([m.raum,m.gewerk].filter(Boolean).join(" · "))}</div></div>
       <div class="row"><button class="btn" data-a="det">Details</button>${AB()?'<button class="btn no" data-a="ab">Ablehnen</button><button class="btn ok" data-a="ok">Abnehmen</button>':""}</div></div>
       <div class="row" style="margin-top:8px;align-items:flex-start"><div style="flex:1;min-width:260px"><div class="mut">Freigemeldet: <b>${esc(m.freimeldung||"")}</b></div>${last.bemerkung?`<div>„${esc(last.bemerkung)}“</div>`:""}${mel.length>1?`<div class="mut">${mel.length} Freimeldungen (weitere als Hinweis im Verlauf)</div>`:""}</div>
-      <div><div class="mut" style="font-size:12px">vorher</div><div class="thumbs" data-f="${esc(JSON.stringify((m.fotos||[]).slice(0,2)))}"></div></div><div><div class="mut" style="font-size:12px">nachher</div><div class="thumbs" data-f="${esc(JSON.stringify(mel.flatMap(x=>x.fotos||[]).slice(-4)))}"></div></div></div></div>`; }).join(""):'<div class="card">Keine Freimeldungen zu prüfen.</div>');
+      <div><div class="mut" style="font-size:12px">vorher</div><div class="thumbs" data-f="${esc(JSON.stringify(SICHT(m.fotos).slice(0,2)))}"></div></div><div><div class="mut" style="font-size:12px">nachher</div><div class="thumbs" data-f="${esc(JSON.stringify(mel.flatMap(x=>x.fotos||[]).slice(-4)))}"></div></div></div></div>`; }).join(""):'<div class="card">Keine Freimeldungen zu prüfen.</div>');
   fotosFuellen($("#main"));
   $("#main").querySelectorAll(".card[data-k]").forEach(c=>{ const m=M.find(x=>x.projekt+"|"+x.ref===c.dataset.k);
     c.querySelector('[data-a="det"]').onclick=()=>det(m); if(AB()){ c.querySelector('[data-a="ok"]').onclick=()=>abnehmen(m); c.querySelector('[data-a="ab"]').onclick=()=>ablehnen(m); } }); }
@@ -313,7 +315,7 @@ async function drucken(g,firma,bis){ const L=liste(g); if(!L.length) return toas
   const D=$("#druck"); const heute=new Date().toLocaleDateString("de-DE"); const nach=[...new Set(L.map(m=>m.projekt))];
   let h=""; for(const nr of nach){ const A=L.filter(m=>m.projekt===nr); const p=P.find(x=>x.nr===nr)||{nr,name:nr};
     h+=`<div class="pg"><div style="display:flex;justify-content:space-between;border-bottom:2px solid #43444c;padding-bottom:6px;margin-bottom:6px"><div><b style="font-size:15px">Mängelliste ${esc(g)}</b><br>${esc(p.nr)} · ${esc(p.name)}${p.ort?", "+esc(p.ort):""}${firma?`<br>Firma: <b>${esc(firma)}</b>`:""}</div><div style="text-align:right">IGF Ingenieurgesellschaft mbH<br>Stand ${heute} · ${A.length} Positionen${bis?`<br><b>Rückmeldung bis ${new Date(bis).toLocaleDateString("de-DE")}</b>`:""}</div></div>`;
-    for(const m of A){ const ber=B[m.projekt+"|"+m.bereich]; const pu=ber&&ber.plan&&!OHNE(m)?await bild(ber.plan):null; const fu=(m.fotos||[]).length?await bild(m.fotos[0]):null;
+    for(const m of A){ const ber=B[m.projekt+"|"+m.bereich]; const pu=ber&&ber.plan&&!OHNE(m)?await bild(ber.plan):null; const fu=SICHT(m.fotos).length?await bild(SICHT(m.fotos)[0]):null;
       h+=`<div class="dpos"><div><b>${esc(m.bereich_name||m.bereich)} · ${m.art==="cl"?"Checkliste":"Pos."} ${esc(m.nr)}</b>${m.raum?" · "+esc(m.raum):""}${m.bis?` · bis ${esc(m.bis)}`:""}<div style="margin:3px 0">${esc(m.text)}</div>${m.termin?`<div>Termin: ${esc(m.termin)}</div>`:""}${m.zutritt?`<div>Letzter Versuch: ${esc(m.zutritt)}</div>`:""}${fu?`<img class="v" src="${fu}">`:""}
         <div style="margin-top:4px">erledigt am <span class="feld"></span> &nbsp; durch <span class="feld"></span> &nbsp; ☐ Foto gemacht</div></div><div>${pu?`<div class="dplan"><img src="${pu}"><div class="pin" style="left:${m.x*100}%;top:${m.y*100}%">${esc(m.nr)}</div></div>`:""}</div></div>`; }
     h+=`<p style="margin-top:8px">Bitte jede erledigte Position mit Datum, Name und Foto zurückmelden. Freigemeldet ist eine Position erst nach Kontrolle durch die IGF-Bauleitung.</p></div>`; }
