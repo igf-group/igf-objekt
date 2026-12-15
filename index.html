@@ -81,7 +81,7 @@ body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.3 (15.12.2026)";
+const VER = "1.8.4 (15.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -542,6 +542,7 @@ function kkOeffnen(){ stopRec(); const c=kkKontext(); KKB=null;
    <b style="font-size:18px">💡 Kummerkasten</b><div class="hint">Fehler, Idee oder Frage zur App – geht nur an das App-Team, nicht in Protokolle.</div>
    <div class="stand" style="margin:8px 0">Wird automatisch mitgeschickt:<br>${[c.objekt&&"<b>"+esc(c.objekt)+"</b>",esc(c.ansicht),c.bereich&&esc(c.bereich),c.position&&esc(c.position),"Version "+esc(VER),esc(c.geraet),PROFIL&&esc(PROFIL.kuerzel)].filter(Boolean).join(" · ")}</div>
    <div class="seg" id="kkArt">${Object.entries(KKART).map(([k,l])=>`<button type="button" data-a="${k}" class="${k===KKA?"on":""}">${l}</button>`).join("")}</div>
+   <button type="button" class="btn" id="kkDr" style="text-align:center;border:2px solid var(--red);color:var(--red);font-weight:600">🚨 Dringend – blockiert die Arbeit</button>
    <label>Was ist aufgefallen? Was wäre besser? ${micBtn("kkTxt")}</label><textarea id="kkTxt"></textarea>
    <button type="button" class="btn sec" id="kkBildB">📷 Bild / Screenshot anhängen</button><div class="hint" id="kkBildSt"></div><input type="file" id="kkF" accept="image/*" hidden>
    <button type="button" class="btn pri" id="kkSend">Absenden</button><button type="button" class="btn sec" id="kkNo">Abbrechen</button>
@@ -552,10 +553,12 @@ function kkOeffnen(){ stopRec(); const c=kkKontext(); KKB=null;
   $("#kkArt").onclick=e=>{ const b=e.target.closest("[data-a]"); if(!b) return; KKA=b.dataset.a; o.querySelectorAll("#kkArt button").forEach(x=>x.classList.toggle("on",x===b)); };
   $("#kkBildB").onclick=()=>{ $("#kkF").value=""; $("#kkF").click(); };
   $("#kkF").onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const bl=await shrinkBlob(f,1200,.7); KKB=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(bl); }); $("#kkBildSt").textContent="✓ Bild angehängt"; }catch(er){ KKB=null; $("#kkBildSt").textContent="Bild konnte nicht gelesen werden"; } };
+  let dr=false; $("#kkDr").onclick=()=>{ dr=!dr; const b=$("#kkDr"); b.style.background=dr?"var(--red)":"#fff"; b.style.color=dr?"#fff":"var(--red)"; b.textContent=dr?"🚨 DRINGEND – Frank bekommt sofort eine Mail":"🚨 Dringend – blockiert die Arbeit"; };
   $("#kkNo").onclick=zu;
   $("#kkMein").onclick=kkMeine;
   $("#kkSend").onclick=async()=>{ const t=$("#kkTxt").value.trim(); if(!t){ toast("Bitte kurz beschreiben, worum es geht"); return; }
-    KKQ.push({client_id:"kk_"+uid(),projekt:(VIEW&&VIEW.p)||null,art:KKA,text:t,kontext:c,bild:KKB}); LS.set("kkq",KKQ); zu(); kkLeiste();
+    if(dr&&!(await ask("Wirklich dringend? Frank bekommt sofort eine Mail. Nur verwenden, wenn die App die Arbeit blockiert oder Daten falsch werden.","Ja, dringend senden"))) return;
+    KKQ.push({client_id:"kk_"+uid(),projekt:(VIEW&&VIEW.p)||null,art:KKA,text:t,kontext:c,bild:KKB,dringend:dr}); LS.set("kkq",KKQ); zu(); kkLeiste();
     const n=await kkSenden(); toast(DEMO?"Demo: Rückmeldung nicht gesendet":n?"Danke – Rückmeldung gesendet":"Gespeichert – wird gesendet, sobald Netz da ist"); }; }
 async function kkSenden(){ if(DEMO){ if(KKQ.length){ KKQ=[]; LS.set("kkq",KKQ); kkLeiste(); } return 0; }
   if(kkSenden.busy||!KKQ.length||!SES||!navigator.onLine) return 0; kkSenden.busy=true; let n=0;
@@ -564,8 +567,8 @@ async function kkSenden(){ if(DEMO){ if(KKQ.length){ KKQ=[]; LS.set("kkq",KKQ); 
       KKQ.shift(); LS.set("kkq",KKQ); n++; } }
   catch(e){} finally{ kkSenden.busy=false; kkLeiste(); } return n; }
 async function kkMeine(){ const L=$("#kkMeinL"); if(DEMO){ L.innerHTML='<div class="hint">Im Demo-Modus nicht verfügbar.</div>'; return; } L.innerHTML='<div class="hint">lade …</div>';
-  try{ const r=await (await api(`/rest/v1/rueckmeldungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}&select=erstellt,art,text,status,antwort,version&order=erstellt.desc&limit=30`)).json();
-    L.innerHTML=r.length?r.map(x=>`<div class="item" style="padding:8px 0"><span class="tag ${x.status==="umgesetzt"||x.status==="beantwortet"?"grn":x.status==="neu"?"":"gry"}">${KKST[x.status]}${x.status==="umgesetzt"&&x.version?" in "+esc(x.version):""}</span> <span class="hint">${new Date(x.erstellt).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${KKART[x.art]}</span><div>${esc(x.text)}</div>${x.antwort?`<div class="hint"><i>Antwort: ${esc(x.antwort)}</i></div>`:""}</div>`).join(""):'<div class="hint">Noch keine eigenen Rückmeldungen.</div>'; }
+  try{ const r=await (await api(`/rest/v1/rueckmeldungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}&select=erstellt,art,text,status,antwort,version,dringend&order=erstellt.desc&limit=30`)).json();
+    L.innerHTML=r.length?r.map(x=>`<div class="item" style="padding:8px 0"><span class="tag ${x.status==="umgesetzt"||x.status==="beantwortet"?"grn":x.status==="neu"?"":"gry"}">${KKST[x.status]}${x.status==="umgesetzt"&&x.version?" in "+esc(x.version):""}</span>${x.dringend?' <span class="tag" style="background:var(--red)">🚨 dringend</span>':""} <span class="hint">${new Date(x.erstellt).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${KKART[x.art]}</span><div>${esc(x.text)}</div>${x.antwort?`<div class="hint"><i>Antwort: ${esc(x.antwort)}</i></div>`:""}</div>`).join(""):'<div class="hint">Noch keine eigenen Rückmeldungen.</div>'; }
   catch(e){ L.innerHTML='<div class="hint">Nicht erreichbar (offline?)</div>'; } }
 { const _s=sync; sync=async function(...a){ const r=await _s.apply(this,a); kkSenden(); return r; }; }
 { const _r=render; render=async function(...a){ const r=await _r.apply(this,a); kkLeiste(); return r; }; }
