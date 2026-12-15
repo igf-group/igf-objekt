@@ -65,6 +65,9 @@ textarea{min-height:90px}
 .un b{font-size:15px;background:rgba(255,255,255,.9);padding:0 5px;border-radius:4px;line-height:1.2}.un.ag b{font-size:11px;font-weight:600}
 .un i{font-style:normal;font-size:12px;font-weight:700;border-radius:9px;padding:0 6px;background:#b7c2cc;color:#fff}.un i.o{background:var(--org)}.un i.f{background:var(--acc)}.un i.k{background:var(--grn)}
 .stand{background:#eeeff1;border-left:3px solid var(--acc);padding:6px 8px;font-size:14px;margin-top:8px}
+#kkBar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--dark);display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+#kkBar[hidden]{display:none}#kkBar button{background:#e6a100;color:#1d2530;border:0;border-radius:16px;padding:7px 14px;font-weight:600;font-size:15px}#kkWart{color:#f5d27a;font-size:12px}
+body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(64px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -78,7 +81,7 @@ textarea{min-height:90px}
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.2 (14.12.2026)";
+const VER = "1.8.3 (15.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -520,6 +523,54 @@ function menu(){ const items=[["1","Liste aktualisieren"],["2","Gesendete Meldun
   const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center";
   o.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:16px"><p class="hint" style="margin:0 0 10px">Version ${VER}</p>${items.map(([k,l])=>`<button class="btn" data-k="${k}">${l}</button>`).join("")}<button class="btn sec" data-k="x">Schließen</button></div>`;
   o.onclick=e=>{ const b=e.target.closest("[data-k]"); if(!b&&e.target!==o) return; o.remove(); if(b) menuDo(b.dataset.k); }; document.body.appendChild(o); }
+
+/* ---------- Kummerkasten (FS 15.12.2026): Idee/Fehler zur App melden, Ort automatisch; Tabelle rueckmeldungen ---------- */
+const KKART={fehler:"🐞 Fehler",verbesserung:"✨ Verbesserung",frage:"❓ Frage"};
+const KKST={neu:"neu",geplant:"geplant",umgesetzt:"umgesetzt",beantwortet:"beantwortet",verworfen:"verworfen"};
+let KKQ=LS.get("kkq",[]), KKB=null, KKA="verbesserung";
+function kkGeraet(){ const ua=navigator.userAgent; return /iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?"iPad":/iPhone/.test(ua)?"iPhone":/Android/.test(ua)?"Android":/Windows/.test(ua)?"PC":"anderes"; }
+function kkKontext(){ const v=VIEW||{}, p=v.p?PRJ(v.p):null, ber=v.p&&v.b?BER(v.p,v.b):null;
+  const m=v.s==="det"&&v.p?(M[v.p]||[]).find(x=>x.ref===v.r):null;
+  const an={start:"Startseite",prj:"Objekt-Übersicht",ber:"Wohnung/Bereich",det:"Position",neu:"Neuer Mangel",log:"Gesendete Meldungen",nutzer:"Nutzerverwaltung",login:"Anmeldung"}[v.s]||v.s;
+  const bn=ber?(ber.name||ber.bereich):(m?(m.bereich_name||m.bereich):(v.b||null));
+  return {objekt:p?(p.nr+" "+p.name):null,app_typ:"Handy-App",modus:"Handy",ansicht:an,bereich:bn,
+    position:m?((m.art==="cl"?"Checkliste Nr. ":"Pos. ")+(m.nr??"")+(m.raum?" · "+m.raum:"")):null,app:VER,geraet:kkGeraet(),breite:innerWidth+"×"+innerHeight}; }
+function kkLeiste(){ const b=$("#kkBar"); if(!b) return; b.hidden=!(SES&&PROFIL); $("#kkWart").textContent=KKQ.length?`${KKQ.length} wartet`:""; }
+function kkOeffnen(){ stopRec(); const c=kkKontext(); KKB=null;
+  const o=document.createElement("div"); o.id="kkO"; o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center";
+  o.innerHTML=`<div style="background:#fff;width:100%;max-width:560px;border-radius:14px 14px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto">
+   <b style="font-size:18px">💡 Kummerkasten</b><div class="hint">Fehler, Idee oder Frage zur App – geht nur an das App-Team, nicht in Protokolle.</div>
+   <div class="stand" style="margin:8px 0">Wird automatisch mitgeschickt:<br>${[c.objekt&&"<b>"+esc(c.objekt)+"</b>",esc(c.ansicht),c.bereich&&esc(c.bereich),c.position&&esc(c.position),"Version "+esc(VER),esc(c.geraet),PROFIL&&esc(PROFIL.kuerzel)].filter(Boolean).join(" · ")}</div>
+   <div class="seg" id="kkArt">${Object.entries(KKART).map(([k,l])=>`<button type="button" data-a="${k}" class="${k===KKA?"on":""}">${l}</button>`).join("")}</div>
+   <label>Was ist aufgefallen? Was wäre besser? ${micBtn("kkTxt")}</label><textarea id="kkTxt"></textarea>
+   <button type="button" class="btn sec" id="kkBildB">📷 Bild / Screenshot anhängen</button><div class="hint" id="kkBildSt"></div><input type="file" id="kkF" accept="image/*" hidden>
+   <button type="button" class="btn pri" id="kkSend">Absenden</button><button type="button" class="btn sec" id="kkNo">Abbrechen</button>
+   <button type="button" class="btn sec" id="kkMein" style="font-size:15px">Meine Rückmeldungen anzeigen</button><div id="kkMeinL"></div></div>`;
+  document.body.appendChild(o); wireMics();
+  const zu=()=>{ stopRec(); o.remove(); };
+  o.onclick=e=>{ if(e.target===o) zu(); };
+  $("#kkArt").onclick=e=>{ const b=e.target.closest("[data-a]"); if(!b) return; KKA=b.dataset.a; o.querySelectorAll("#kkArt button").forEach(x=>x.classList.toggle("on",x===b)); };
+  $("#kkBildB").onclick=()=>{ $("#kkF").value=""; $("#kkF").click(); };
+  $("#kkF").onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const bl=await shrinkBlob(f,1200,.7); KKB=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(bl); }); $("#kkBildSt").textContent="✓ Bild angehängt"; }catch(er){ KKB=null; $("#kkBildSt").textContent="Bild konnte nicht gelesen werden"; } };
+  $("#kkNo").onclick=zu;
+  $("#kkMein").onclick=kkMeine;
+  $("#kkSend").onclick=async()=>{ const t=$("#kkTxt").value.trim(); if(!t){ toast("Bitte kurz beschreiben, worum es geht"); return; }
+    KKQ.push({client_id:"kk_"+uid(),projekt:(VIEW&&VIEW.p)||null,art:KKA,text:t,kontext:c,bild:KKB}); LS.set("kkq",KKQ); zu(); kkLeiste();
+    const n=await kkSenden(); toast(DEMO?"Demo: Rückmeldung nicht gesendet":n?"Danke – Rückmeldung gesendet":"Gespeichert – wird gesendet, sobald Netz da ist"); }; }
+async function kkSenden(){ if(DEMO){ if(KKQ.length){ KKQ=[]; LS.set("kkq",KKQ); kkLeiste(); } return 0; }
+  if(kkSenden.busy||!KKQ.length||!SES||!navigator.onLine) return 0; kkSenden.busy=true; let n=0;
+  try{ while(KKQ.length){ try{ await api("/rest/v1/rueckmeldungen",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(KKQ[0])}); }
+      catch(e){ if(e.status===409){ /* schon da */ } else if(e.status>=400&&e.status<500&&e.status!==401&&e.status!==403){ console.warn("Rückmeldung verworfen",e.message); } else break; }
+      KKQ.shift(); LS.set("kkq",KKQ); n++; } }
+  catch(e){} finally{ kkSenden.busy=false; kkLeiste(); } return n; }
+async function kkMeine(){ const L=$("#kkMeinL"); if(DEMO){ L.innerHTML='<div class="hint">Im Demo-Modus nicht verfügbar.</div>'; return; } L.innerHTML='<div class="hint">lade …</div>';
+  try{ const r=await (await api(`/rest/v1/rueckmeldungen?email=eq.${encodeURIComponent(SES.email.toLowerCase())}&select=erstellt,art,text,status,antwort,version&order=erstellt.desc&limit=30`)).json();
+    L.innerHTML=r.length?r.map(x=>`<div class="item" style="padding:8px 0"><span class="tag ${x.status==="umgesetzt"||x.status==="beantwortet"?"grn":x.status==="neu"?"":"gry"}">${KKST[x.status]}${x.status==="umgesetzt"&&x.version?" in "+esc(x.version):""}</span> <span class="hint">${new Date(x.erstellt).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${KKART[x.art]}</span><div>${esc(x.text)}</div>${x.antwort?`<div class="hint"><i>Antwort: ${esc(x.antwort)}</i></div>`:""}</div>`).join(""):'<div class="hint">Noch keine eigenen Rückmeldungen.</div>'; }
+  catch(e){ L.innerHTML='<div class="hint">Nicht erreichbar (offline?)</div>'; } }
+{ const _s=sync; sync=async function(...a){ const r=await _s.apply(this,a); kkSenden(); return r; }; }
+{ const _r=render; render=async function(...a){ const r=await _r.apply(this,a); kkLeiste(); return r; }; }
+document.body.insertAdjacentHTML("beforeend",`<div id="kkBar" hidden><span id="kkWart"></span><button type="button" id="kkGo">💡 Idee / Fehler melden</button></div>`);
+$("#kkGo").onclick=kkOeffnen;
 
 /* ---------- Start ---------- */
 (async()=>{
