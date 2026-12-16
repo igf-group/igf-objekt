@@ -254,7 +254,7 @@ function vObj(){ if(!PRJ){ $("#main").innerHTML=kpis()+`<div class="card" style=
   $("#main").querySelectorAll("[data-k]").forEach(x=>x.onclick=()=>det(M.find(m=>m.projekt+"|"+m.ref===x.dataset.k)));
   $("#main").querySelectorAll("img[data-p]").forEach(async i=>{ const u=await bild(i.dataset.p); if(u) i.src=u; }); }
 /* ---------- Detail mit Verlauf und Aktionen ---------- */
-const TYP={frei:"Freimeldung",neu:"neuer Mangel",abnahme:"Abnahme",ablehnung:"Ablehnung",status:"Status (Surface)",kein_zutritt:"kein Zutritt",termin:"Termin",storno:"Storno"};
+const TYP={frei:"Freimeldung",neu:"neuer Mangel",abnahme:"Abnahme",ablehnung:"Ablehnung",status:"Status (Surface)",kein_zutritt:"kein Zutritt",termin:"Termin",storno:"Storno",notiz:"Zwischenstand"};
 const HER={handy:"Handy",buero:"Büro",surface:"Surface"};
 async function det(m){ const k=m.projekt+"|"+m.ref; $("#dTtl").textContent=`${PNAME(m.projekt)} · ${m.bereich_name||m.bereich} · ${m.art==="cl"?"Checkliste":"Pos."} ${m.nr}`; $("#drawer").classList.add("on");
   const bd=$("#dBd"); bd.innerHTML="Lade …";

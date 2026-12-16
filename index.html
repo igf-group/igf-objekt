@@ -81,7 +81,7 @@ body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.5 (15.12.2026)";
+const VER = "1.8.6 (16.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -210,7 +210,7 @@ let PH=[]; // aktuelle Fotos im Formular (Blobs)
 /* Entwurf je Formular: Fotos + Text bleiben auf dem Handy, auch wenn die Seite beim Fotografieren neu lädt oder man zwischendurch woanders hin tippt */
 let PHK=null, DTIM=null;
 const DKEY=k=>"entw|"+k;
-async function entwurfLaden(k){ if(PHK===k) return null; PHK=k; PH=[]; let d=null; try{ d=await cGet(DKEY(k)); }catch(e){} if(d&&d.fotos) PH=d.fotos.map(f=>new Blob([f.buf],{type:f.type||"image/jpeg"})); return d; }
+async function entwurfLaden(k){ let d=null; try{ d=await cGet(DKEY(k)); }catch(e){} if(PHK===k) return d?{bem:d.bem,fotos:[]}:null; /* gleiche Position erneut geöffnet: Text zurückholen, Fotos sind noch im Speicher */ PHK=k; PH=[]; if(d&&d.fotos) PH=d.fotos.map(f=>new Blob([f.buf],{type:f.type||"image/jpeg"})); return d; }
 function entwurfMerken(){ if(!PHK) return; clearTimeout(DTIM); const k=PHK, bem=($("#fBem")&&$("#fBem").value)||"";
   DTIM=setTimeout(async()=>{ try{ if(!PH.length&&!bem.trim()){ await cPut(DKEY(k),null); return; } const fotos=[]; for(const b of PH) fotos.push({buf:await b.arrayBuffer(),type:b.type}); await cPut(DKEY(k),{bem,fotos,t:Date.now()}); }catch(e){ console.warn("Entwurf",e); } },300); }
 async function entwurfWeg(k){ clearTimeout(DTIM); try{ await cPut(DKEY(k),null); }catch(e){} if(PHK===k){ PH=[]; } }
@@ -431,17 +431,23 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
   el.innerHTML=`<div class="card"><div>${stTag(m)}${exTag(m)}</div><p style="margin:8px 0;font-weight:600">${esc(m.text)}</p>
    <div class="hint">${esc([m.raum,m.gewerk,m.bis?"erledigen bis "+m.bis:""].filter(Boolean).join(" · "))}</div>${OHNE(m)?'<div class="hint" style="margin-top:4px">ohne Ort – siehe Text / bisher geführte Liste</div>':""}${!OHNE(m)&&BER(m.projekt,m.bereich)&&BER(m.projekt,m.bereich).plan?`<label>Lage im Grundriss</label>`+planHtml():""}
    ${mieterHtml(m.projekt,m.bereich)}${m.termin?`<div class="stand"><b>Termin:</b> ${esc(m.termin)}</div>`:""}${m.zutritt?`<div class="stand" style="border-left-color:var(--org)"><b>Letzter Versuch:</b> ${esc(m.zutritt)}</div>`:""}
-   ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}${fotoGr(m).length?fotoGr(m).map((g,i)=>`<label>${esc(g.t)} (${g.a.length}) – antippen zum Vergrößern</label><div class="thumbs" data-vg="${i}"></div>`).join(""):'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}<div id="fmFotos"></div></div>
+   ${m.stand?`<div class="stand"><b>Stand IGF:</b> ${esc(m.stand)}</div>`:""}<div id="nzListe"></div>${fotoGr(m).length?fotoGr(m).map((g,i)=>`<label>${esc(g.t)} (${g.a.length}) – antippen zum Vergrößern</label><div class="thumbs" data-vg="${i}"></div>`).join(""):'<p class="hint">Keine Vorher-Fotos vorhanden.</p>'}<div id="fmFotos"></div></div>
    ${!offen(m)?'<div class="card"><b>Abgenommen</b><p class="hint">Diese Position ist abgenommen. Eine Freimeldung ist nicht mehr möglich.</p></div>':`<div class="card"><b>Freimelden</b>${pend?'<p class="hint">Für diese Position wartet bereits eine Meldung auf Übertragung.</p>':""}
    ${photoBlock()}
    <label>Was wurde gemacht? (optional) ${micBtn("fBem")}</label><textarea id="fBem" placeholder="z. B. Fenster eingestellt, Silikon erneuert"></textarea>
-   <p class="hint" id="entwHinw">Fotos und Text werden erst mit „Als erledigt freimelden“ gesendet. Bis dahin bleiben sie hier als Entwurf gespeichert.</p>
+   <p class="hint" id="entwHinw">Fotos und Text werden erst mit „Als erledigt freimelden“ gesendet. Bis dahin bleiben sie nur auf diesem Gerät als Entwurf. Für einen Zwischenstand ohne Freimeldung: „Zwischenstand speichern“ unten.</p>
    <div style="height:6px"></div><button class="btn ok" id="bFrei">✓ Als erledigt freimelden</button>
    <p class="hint">Die Freimeldung wird im Büro geprüft und in der Abnahme-App übernommen.</p></div>
+   ${BL()?`<div class="card"><b>Zwischenstand</b> <span class="hint">(ohne Freimeldung)</span><p class="hint">Sofort für Bauleitung, Büro und Online-App sichtbar, mit deinem Kürzel und Zeit. Ändert den Status nicht.</p>
+   <label>Zwischenstand ${micBtn("fNz")}</label><textarea id="fNz" placeholder="z. B. Firma hat Termin für KW 2 zugesagt, Material bestellt"></textarea>
+   <div style="height:6px"></div><button class="btn" id="bNz">Zwischenstand speichern</button></div>`:""}
    <div class="card"><b>Kein Zutritt?</b><p class="hint">Wenn du den Mangel nicht beheben konntest, weil niemand da war oder nicht geöffnet hat – kurz festhalten, dann sieht das Büro den Versuch.</p>
    <div class="row" style="display:flex;flex-wrap:wrap;gap:6px">${["nicht angetroffen","Tür nicht geöffnet","Schlüssel fehlt"].map(t=>`<button class="btn" data-zt="${t}" style="flex:1 1 30%;padding:8px 6px;font-size:15px">${t}</button>`).join("")}</div>
    <label>oder eigener Text ${micBtn("fZt")}</label><input id="fZt" placeholder="z. B. Mieter bittet um Termin nach 16 Uhr"><div style="height:8px"></div><button class="btn" id="bZt">Kein Zutritt melden</button></div>`}`;
   if(offen(m)) wirePhoto(); wireMics();
+  if(BL()&&$("#bNz")) $("#bNz").onclick=async()=>{ const t=$("#fNz").value.trim(); if(t.length<3){ toast("Bitte den Zwischenstand eintragen"); return; }
+    const keep=PH; PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"notiz",bemerkung:t}); PH=keep; $("#fNz").value=""; toast(navigator.onLine?"Zwischenstand gespeichert":"Gespeichert – wird übertragen, sobald Netz da ist"); setTimeout(()=>nzZeigen(m),1500); };
+  nzZeigen(m);
   if(!OHNE(m)) planDraw(BER(m.projekt,m.bereich),[{x:m.x,y:m.y,lab:m.nr,cls:"hl"}]);
   fotoGr(m).forEach(async(g,i)=>{ const v=el.querySelector(`[data-vg="${i}"]`); if(!v) return; for(const p of g.a){ const u=await imgUrl(p); const d=document.createElement("div"); d.innerHTML=u?`<img src="${u}">`:`<div class="hint" style="width:88px;height:88px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center">Foto offline nicht da</div>`; if(u) d.querySelector("img").onclick=()=>bigImg(u);
     if(u&&PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle)){ d.insertAdjacentHTML("beforeend",'<button aria-label="Foto ausblenden" title="Foto ausblenden (mit Begründung)">×</button>'); d.querySelector("button").onclick=async e=>{ e.stopPropagation(); if(await fotoAus(m,p)) d.remove(); }; }
@@ -463,6 +469,14 @@ function vDet(el,v){ const m=(M[v.p]||[]).find(x=>x.ref===v.r); if(!m){ el.inner
     const k="frei|"+m.projekt+"|"+m.ref;
     await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"frei",raum:m.raum||"",gewerk:m.gewerk||"",text:m.text||"",bemerkung:$("#fBem").value.trim()}); await entwurfWeg(k);
     toast(navigator.onLine?"Freimeldung wird übertragen":"Gespeichert – wird übertragen, sobald Netz da ist"); history.back(); }; }
+/* Zwischenstände (Meldungsart notiz) zur Position: Bauleitung und Verwaltung sehen sie, nur mit Netz */
+function BL(){ return !!(PROFIL&&["admin","bauleitung"].includes(PROFIL.rolle)); }
+async function nzZeigen(m){ const box=$("#nzListe"); if(!box||DEMO||!navigator.onLine||!PROFIL||!["admin","bauleitung","verwaltung"].includes(PROFIL.rolle)) return;
+  try{ const L=await (await api(`/rest/v1/meldungen?projekt=eq.${encodeURIComponent(m.projekt)}&ref=eq.${encodeURIComponent(m.ref)}&typ=eq.notiz&wirkung=eq.gueltig&select=id,bemerkung,melder_name,aufgenommen,erstellt&order=erstellt.desc`)).json();
+    if(!Array.isArray(L)||!L.length){ box.innerHTML=""; return; }
+    box.innerHTML=`<label>Zwischenstand (${L.length})</label>`+L.map(x=>`<div class="stand"><b>${esc(STAMP(x.aufgenommen||x.erstellt))} · ${esc((x.melder_name||"").split(" (")[0])}:</b> ${esc(x.bemerkung)}${BL()?` <a href="#" data-nzst="${esc(x.id)}" class="hint">zurücknehmen</a>`:""}</div>`).join("");
+    box.querySelectorAll("[data-nzst]").forEach(a=>a.onclick=async e=>{ e.preventDefault(); const g=await frage("Zwischenstand zurücknehmen – warum? (Pflicht, steht im Verlauf)","z. B. falsche Position, überholt"); if(!g) return;
+      const keep=PH; PH=[]; await enqueue({projekt:m.projekt,ref:m.ref,bereich:m.bereich,typ:"storno",bezug:a.dataset.nzst,bemerkung:g}); PH=keep; toast("Zwischenstand wird zurückgenommen"); setTimeout(()=>nzZeigen(m),1500); }); }catch(e){} }
 let NEU={x:null,y:null,rn:null};
 function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+p.name; const bs=bereiche(v.p); NEU={x:null,y:null,rn:null}; if(PHK!=="neu|"+v.p){ PHK="neu|"+v.p; PH=[]; }
   el.innerHTML=`<div class="card"><p class="hint">Nur offensichtliche, neu entstandene Mängel melden. Das Büro prüft und übernimmt sie in die Abnahme-App.</p>
@@ -491,7 +505,7 @@ function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+
     await enqueue({projekt:v.p,ref:null,bereich:b,typ:"neu",raum:r&&lab(ber,r)===rv?r.name:rv,raum_nr:r&&lab(ber,r)===rv?r.n:null,x:NEU.x,y:NEU.y,gewerk:$("#nG").value,text:t,bemerkung:b==="?"?"Bereich nicht zugeordnet":bn});
     toast(navigator.onLine?"Mangel wird übertragen":"Gespeichert – wird übertragen, sobald Netz da ist"); history.back(); }; }
 async function vLog(el){ $("#ttl").textContent="Gesendete Meldungen"; const a=await qAll(); const s=LS.get("sent",[]);
-  el.innerHTML=(a.length?`<div class="card"><b>Warten auf Übertragung (${a.length})</b>${a.map(e=>`<div class="hint" style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span>${esc(PRJ(e.m.projekt).name)} · ${esc(e.m.bereich)} · ${({frei:"Freimeldung",neu:"neuer Mangel",kein_zutritt:"kein Zutritt",storno:"Rücknahme"})[e.m.typ]||e.m.typ} · ${e.fotos.length} Foto(s)</span><button class="btn sec" data-verw="${esc(e.client_id)}" style="width:auto;padding:4px 10px;margin:0">verwerfen</button></div>`).join("")}<div style="height:8px"></div><button class="btn sec" id="bSync">Jetzt übertragen</button></div>`:"")+
+  el.innerHTML=(a.length?`<div class="card"><b>Warten auf Übertragung (${a.length})</b>${a.map(e=>`<div class="hint" style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span>${esc(PRJ(e.m.projekt).name)} · ${esc(e.m.bereich)} · ${({frei:"Freimeldung",neu:"neuer Mangel",kein_zutritt:"kein Zutritt",storno:"Rücknahme",notiz:"Zwischenstand"})[e.m.typ]||e.m.typ} · ${e.fotos.length} Foto(s)</span><button class="btn sec" data-verw="${esc(e.client_id)}" style="width:auto;padding:4px 10px;margin:0">verwerfen</button></div>`).join("")}<div style="height:8px"></div><button class="btn sec" id="bSync">Jetzt übertragen</button></div>`:"")+
    `<div class="card"><b>Zuletzt übertragen</b>${s.length?s.map(x=>`<div class="hint">${esc(x.t)}${x.w?" · "+esc(x.w):""} · ${esc(PRJ(x.p).name)} · ${esc(x.b)} · ${x.typ==="frei"?"Freimeldung":"neuer Mangel"} · ${esc(String(x.txt).slice(0,60))}</div>`).join(""):'<div class="hint">noch nichts</div>'}</div>`;
   const b=$("#bSync"); if(b) b.onclick=()=>sync();
   el.querySelectorAll("[data-verw]").forEach(x=>x.onclick=async()=>{ if(!(await ask("Diese noch nicht übertragene Meldung verwerfen? Sie wird nicht gesendet.","Verwerfen"))) return; await qDel(x.dataset.verw); await qInfo(); vLog(el); }); }
