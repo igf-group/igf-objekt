@@ -81,7 +81,7 @@ body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.6 (16.12.2026)";
+const VER = "1.8.7 (16.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -172,8 +172,18 @@ let B = {};          // projekt -> [bereiche mit Grundriss]
 let G = {};          // projekt -> [geschosse für die Übersicht]
 let VIEW = {s:"start"};
 async function loadCache(){ if(!DEMO){ const pc=await cGet("projekte"); if(pc&&pc.length) C.projekte=pc; } for(const p of C.projekte){ M[p.nr]=(await cGet("m_"+p.nr))||[]; B[p.nr]=(await cGet("b_"+p.nr))||[]; G[p.nr]=(await cGet("g_"+p.nr))||[]; MI[p.nr]=(await cGet("mi_"+p.nr))||[]; } STORN=new Set((await cGet("storn"))||[]); AUS=new Set((await cGet("aus"))||[]); }
+/* Versionsprüfung (FS 16.12.2026): app_version in der DB sagt, welche Handy-App aktuell ist */
+function verCmp(a,b){ const A=String(a||"").replace(/^V/i,"").split(/[ .]/).map(Number), B=String(b||"").replace(/^V/i,"").split(/[ .]/).map(Number);
+  for(let i=0;i<3;i++){ const x=A[i]||0, y=B[i]||0; if(x!==y) return x<y?-1:1; } return 0; }
+async function verPruefen(){ if(DEMO||!navigator.onLine||!SES||Date.now()-(verPruefen.t||0)<300000) return; verPruefen.t=Date.now();
+  try{ const L=await (await api("/rest/v1/app_version?app=eq.handy&select=version,hinweis")).json(); const soll=Array.isArray(L)&&L[0]; let bar=$("#verBar");
+    if(!soll||verCmp(VER,soll.version)>=0){ if(bar) bar.remove(); return; }
+    if(!bar){ document.body.insertAdjacentHTML("afterbegin",'<div id="verBar" style="position:sticky;top:0;z-index:30;background:#c0392b;color:#fff;padding:10px 12px;font-weight:600;font-size:15px;text-align:center"></div>'); bar=$("#verBar"); }
+    bar.innerHTML=`⚠ Veraltete App-Version ${esc(VER.split(" ")[0])} – aktuell ist ${esc(soll.version)}.${soll.hinweis?" "+esc(soll.hinweis):""}<br><button id="verGo" style="margin-top:6px;background:#fff;color:#c0392b;border:0;border-radius:8px;padding:6px 14px;font-weight:700">Jetzt aktualisieren</button>`;
+    $("#verGo").onclick=async()=>{ try{ const r=await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }catch(e){} location.reload(); };
+  }catch(e){} }
 async function refresh(silent){
-  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); }catch(e){ if(!SES) return sperren("Sitzung abgelaufen – bitte neu anmelden."); } }
+  if(!DEMO&&navigator.onLine&&SES){ try{ const n=await ladeNutzer(); if(!n) return sperren(MSG_WEG); PROFIL={name:n.name,kuerzel:n.kuerzel,rolle:n.rolle}; LS.set("profil",PROFIL); netUI(); verPruefen(); }catch(e){ if(!SES) return sperren("Sitzung abgelaufen – bitte neu anmelden."); } }
   if(DEMO&&SES){ const u=dUsers().find(x=>x.email===SES.email); if(!u||!u.aktiv) return sperren("Dieser Zugang ist nicht (mehr) freigegeben. Bitte bei Frank melden."); PROFIL={name:u.name,kuerzel:u.kuerzel,rolle:u.rolle}; LS.set("profil",PROFIL); netUI(); }
   if(DEMO&&PACK){ const n=PACK.projekt.nr; B={[n]:PACK.bereiche}; G={[n]:PACK.geschosse}; if(!(M[n]||[]).length||LS.get("packv","")!==PACK.v){ M={[n]:JSON.parse(JSON.stringify(PACK.maengel))}; await cPut("m_"+n,M[n]); LS.set("packv",PACK.v); } LS.set("stand","Testdaten"); silent?renderBg():render(); return; }
   if(DEMO){ B=demoBer(); G=demoGes(); await cPut("b_99-001",B["99-001"]); if(!(M["99-001"]||[]).length||!("x" in M["99-001"][0])){ M=demoData(); await cPut("m_99-001",M["99-001"]); } LS.set("stand","Demo-Daten"); silent?renderBg():render(); return; }
@@ -328,7 +338,7 @@ function formBusy(){ if(REC) return true; if(VIEW.s==="neu"||VIEW.s==="login"||V
   return PH.length>0 || f.some(e=>e===document.activeElement||e.value.trim()); }
 function renderBg(){ if(SES&&PROFIL&&formBusy()){ pendRefs(); return; } return render(); }
 async function render(){
-  await pendRefs();
+  await pendRefs(); verPruefen();
   const el=$("#main"); const v=VIEW; $("#bBack").hidden=(v.s==="start"||v.s==="login");
   if(!cfgUrl()||!cfgKey()) return vSetup(el);
   if(!SES||!PROFIL) return vLogin(el);
