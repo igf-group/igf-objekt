@@ -81,7 +81,7 @@ body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.7 (16.12.2026)";
+const VER = "1.8.8 (16.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -311,7 +311,7 @@ const OHNE=m=>m.x==null||m.y==null||/^ohne Ort/i.test(m.raum||"")||(m.raum==="M�
 /* Mieter je Wohnung (nur Anzeige, Rechte in der DB) */
 let MI={};
 function mieterHtml(nr,k){ const x=(MI[nr]||[]).find(q=>q.bereich===k); if(!x) return ""; if(x.leerstand) return `<div class="stand" style="border-left-color:#8a96a3"><b>Mieter:</b> Leerstand</div>`;
-  const tel=String(x.telefon||"").split(/[,;\/]| und /).map(t=>t.trim()).filter(Boolean);
+  const tel=String(x.telefon||"").split(/[,;]| und | \/ /).map(t=>t.trim()).filter(Boolean); /* "0151/1234567" ist EINE Nummer (Vorwahl/Rufnummer); mehrere Nummern nur durch , ; „und“ oder „ / “ getrennt */
   return `<div class="stand"><b>Mieter:</b> ${esc((x.namen||[]).join(", ")||"–")}${tel.map(t=>` · <a href="tel:${esc(t.replace(/[^\d+]/g,""))}">📞 ${esc(t)}</a>`).join("")}</div>`; }
 /* ---------- Grundriss mit Pins ---------- */
 let ZOOM=LS.get("zoom",100);
