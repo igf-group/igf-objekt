@@ -46,6 +46,7 @@ textarea{min-height:90px}
 .seg button{flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px}
 .seg button.on{background:var(--dark);color:#fff;border-color:var(--dark)}
 .hint{font-size:13px;color:var(--mut)}
+.rvor{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.rvor button{min-height:44px;padding:8px 14px;border:1px solid #b9c2cc;border-radius:22px;background:#fff;color:inherit;font-size:15px}.rvor button.an{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .err{color:var(--red);font-size:14px;margin-top:8px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2530;color:#fff;padding:10px 16px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:.95}
@@ -53,7 +54,7 @@ textarea{min-height:90px}
 .mic.on{background:var(--red);border-color:var(--red);color:#fff;animation:pl 1.2s infinite}
 @keyframes pl{50%{opacity:.6}}
 .pw{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-height:62vh;margin-bottom:6px;-webkit-overflow-scrolling:touch}
-.pz{position:relative;min-width:100%}.pz img.plan{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+.pz{position:relative;min-width:100%}.pz.tipp .pin{pointer-events:none}.pz img.plan{width:100%;display:block;user-select:none;-webkit-user-drag:none}
 .pin{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 5px;border-radius:13px;background:var(--org);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .pin.fm{background:var(--acc)}.pin.ok{background:var(--grn)}.pin.hl{background:var(--red);width:34px;height:34px;border-radius:17px;font-size:15px;z-index:2}
 .pin.new{background:var(--red);border-radius:50% 50% 50% 0;transform:translate(-50%,-100%) rotate(-45deg);width:30px;height:30px;padding:0}.pin.new span{transform:rotate(45deg)}
@@ -78,10 +79,11 @@ body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}#toast{bottom:calc(
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fGal" accept="image/*" multiple hidden>
 <script src="config.js"></script>
+<script src="raum.js"></script>
 <script>
 "use strict";
 const C = window.FM_CONFIG;
-const VER = "1.8.8 (16.12.2026)";
+const VER = "1.8.9 (22.12.2026)";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const LS = { get:(k,d)=>{ try{ const v=localStorage.getItem("fm_"+k); return v==null?d:JSON.parse(v);}catch(e){return d} }, set:(k,v)=>{ try{localStorage.setItem("fm_"+k,JSON.stringify(v))}catch(e){} } };
@@ -319,13 +321,13 @@ function planHtml(){ return `<div class="zb"><button type="button" data-z="-">�
 async function planDraw(ber,pins,opt={}){ const pz=$("#pz"); if(!pz) return; const u=ber&&ber.plan?await imgUrl(ber.plan):null;
   if(!u){ pz.innerHTML=`<div class="hint" style="padding:16px">${ber&&ber.plan?"Grundriss offline noch nicht geladen – einmal mit Netz öffnen.":"Kein Grundriss für diesen Bereich."}</div>`; return; }
   const setZ=()=>{ pz.style.width=ZOOM+"%"; $("#zl").textContent=ZOOM===100?"ganzer Plan":ZOOM+" % – mit dem Finger verschieben"; };
-  document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ ZOOM=Math.max(100,Math.min(400,ZOOM+(b.dataset.z==="+"?100:-100))); LS.set("zoom",ZOOM); setZ(); });
+  document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ const w=$("#pw"), n=pz.querySelector(".pin.new"), fx=n?parseFloat(n.style.left)/100:(w.scrollLeft+w.clientWidth/2)/w.scrollWidth, fy=n?parseFloat(n.style.top)/100:(w.scrollTop+w.clientHeight/2)/w.scrollHeight; /* gesetzter Punkt bzw. Mitte bleibt im Blick */
+    ZOOM=Math.max(100,Math.min(400,ZOOM+(b.dataset.z==="+"?100:-100))); LS.set("zoom",ZOOM); setZ(); w.scrollLeft=fx*w.scrollWidth-w.clientWidth/2; w.scrollTop=fy*w.scrollHeight-w.clientHeight/2; });
   setZ(); pz.innerHTML=`<img class="plan" src="${u}" alt="Grundriss">`+pins.map(p=>`<div class="pin ${p.cls||""}" style="left:${p.x*100}%;top:${p.y*100}%" ${p.ref?`data-pin="${esc(p.ref)}"`:""}>${p.cls&&p.cls.includes("new")?"<span>+</span>":esc(p.lab)}</div>`).join("");
   pz.querySelectorAll("[data-pin]").forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); opt.onPin&&opt.onPin(e.dataset.pin); });
   const hl=pz.querySelector(".pin.hl,.pin.new"); if(hl&&ZOOM>100) setTimeout(()=>hl.scrollIntoView({block:"center",inline:"center"}),50);
-  if(opt.onTap) pz.querySelector("img").onclick=ev=>{ const r=ev.target.getBoundingClientRect(); opt.onTap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height); }; }
+  pz.classList.toggle("tipp",!!opt.onTap); if(opt.onTap) pz.querySelector("img").onclick=ev=>{ const r=ev.target.getBoundingClientRect(); opt.onTap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height); }; }
 function pinCls(m){ return PENDING.has(m.projekt+"|"+m.ref)||m.status==="freigemeldet"?"fm":(offen(m)?"":"ok"); }
-function nearRoom(ber,x,y){ let best=null,d=1e9; for(const r of (ber&&ber.raeume)||[]){ const dd=(r.x-x)**2+(r.y-y)**2; if(dd<d){d=dd;best=r;} } return best; }
 
 function go(v){ stopRec(); VIEW=v; history.pushState(v,""); render(); window.scrollTo(0,0); }
 addEventListener("popstate",e=>{ VIEW=e.state||{s:"start"}; render(); });
@@ -502,10 +504,13 @@ function vNeu(el,v){ const p=PRJ(v.p); $("#ttl").textContent="Neuer Mangel · "+
   const drawN=()=>{ const k=$("#nB").value, ber=BER(v.p,k); NEU={x:null,y:null,rn:null};
     $("#rl").innerHTML=((ber&&ber.raeume)||[]).map(r=>`<option value="${esc(lab(ber,r))}">`).join("");
     if(!ber||!ber.plan){ $("#nPlan").innerHTML=""; return; }
-    $("#nPlan").innerHTML=`<label>Lage im Grundriss – auf die Stelle tippen</label>`+planHtml()+`<p class="hint" id="nPos">Noch keine Stelle gewählt.</p>`;
+    $("#nPlan").innerHTML=`<label>Lage im Grundriss – auf die Stelle tippen</label>`+planHtml()+`<p class="hint" id="nPos">Noch keine Stelle gewählt.</p><div class="rvor" id="nVor"></div>`;
     const pins=(M[v.p]||[]).filter(m=>m.bereich===k&&!OHNE(m)&&offen(m)).map(m=>({x:m.x,y:m.y,lab:m.nr,cls:pinCls(m)}));
-    const put=()=>planDraw(ber,pins.concat(NEU.x!=null?[{x:NEU.x,y:NEU.y,cls:"new"}]:[]),{onTap:(x,y)=>{ NEU.x=x; NEU.y=y; const r=nearRoom(ber,x,y); NEU.rn=r?r.n:null; if(r) $("#nR").value=lab(ber,r); $("#nPos").textContent=r?`Stelle gesetzt – Raum vorgeschlagen: ${lab(ber,r)} (bei Bedarf ändern)`:"Stelle gesetzt."; put(); }});
-    put(); };
+    /* Nur den Punkt versetzen, Plan nicht neu aufbauen: sonst springt der Ausschnitt nach jedem Tippen */
+    const wahl=(r,V)=>{ NEU.rn=r?r.n:null; if(r) $("#nR").value=lab(ber,r); $("#nVor").innerHTML=V.map(q=>`<button type="button" class="${r&&q.n===r.n?"an":""}" data-rv="${esc(q.n)}">${esc(lab(ber,q))}</button>`).join("");
+      $("#nVor").querySelectorAll("[data-rv]").forEach(b=>b.onclick=()=>wahl(V.find(q=>String(q.n)===b.dataset.rv),V)); };
+    planDraw(ber,pins,{onTap:(x,y)=>{ NEU.x=x; NEU.y=y; const pz=$("#pz"); let n=pz.querySelector(".pin.new"); if(!n){ n=document.createElement("div"); n.className="pin new"; n.innerHTML="<span>+</span>"; pz.append(n); } n.style.left=x*100+"%"; n.style.top=y*100+"%";
+      const V=raumVorschlag(pz.querySelector("img.plan"),v.p+"|"+k,ber.raeume,x,y).slice(0,3); wahl(V[0]||null,V); $("#nPos").textContent=V.length?"Stelle gesetzt. Stimmt der Raum? Sonst einen anderen antippen:":"Stelle gesetzt."; }}); };
   $("#nB").onchange=drawN; drawN();
   $("#nR").addEventListener("input",()=>{ const ber=BER(v.p,$("#nB").value); const r=((ber&&ber.raeume)||[]).find(r=>lab(ber,r)===$("#nR").value.trim()); NEU.rn=r?r.n:null; });
   $("#bMeld").onclick=async()=>{ const t=$("#nT").value.trim(); if(!t){ $("#nErr").textContent="Bitte den Mangel beschreiben."; return; }
