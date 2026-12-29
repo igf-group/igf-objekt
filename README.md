@@ -17,3 +17,7 @@ Freimeldungen prüfen (abnehmen/ablehnen), alle Mängel filtern, Freimeldung mit
 Gleiche Anmeldung wie die Handy-App; nur Rollen `bauleitung` und `admin`.
 
 Der Status jedes Mangels wird in der Datenbank aus den Meldungen berechnet (Handy, Büro, Surface). Meldungen werden nie geändert oder gelöscht, sondern bei Bedarf mit Begründung zurückgenommen.
+
+## Flurstück-Finder (Handy)
+
+`flurstueck/` – Flurstücke in NRW und Niedersachsen über Fläche/Straße, Adresse, Standort oder Karte finden. Fragt die offenen Dienste direkt vom Handy ab, keine Anmeldung, kein eigener Server. Die Merkliste bleibt im Browser des Geräts. Sperrt ein Dienst Browser-Abrufe, in `app.js` die Konstante `PROXY` setzen.
